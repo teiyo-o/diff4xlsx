@@ -1,0 +1,16 @@
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+build/
+dist/
+
+# Never commit real spreadsheets by accident. Only the made-up samples are allowed.
+*.xls*
+*.xlt*
+*.xla*
+*.ods
+*.csv
+*.tsv
+!samples/*
+!tests/files/*
