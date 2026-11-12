@@ -1,0 +1,13 @@
+Employee ID;Name;Department;Start date;Salary
+1001;Ada Sample;Finance;2019-03-04;58000
+1002;Ben Example;Sales;2020-06-15;49500
+1003;Cleo Placeholder;Marketing;2018-01-08;61000
+1004;Dan Fictional;IT;2021-09-01;55000
+1005;Eva Invented;HR;2017-11-20;53000
+1006;Finn Madeup;IT;2022-02-14;51000
+1007;Gia Pretend;Sales;2020-06-15;50500
+1009;Iris Dummy;HR;2023-04-03;44000
+1010;Jon Testcase;Sales;2015-08-24;68000
+1011;Kim Specimen;IT;2024-01-15;46000
+1012;Lea Standin;Finance;2026-10-01;57000
+Total payroll;;;;536000

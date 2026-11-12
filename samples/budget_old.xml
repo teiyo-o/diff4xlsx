@@ -1,0 +1,144 @@
+<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Worksheet ss:Name="Budget">
+  <Table>
+   <Row ss:Index="1">
+    <Cell ss:Index="1"><Data ss:Type="String">Office budget, first half of the year</Data></Cell>
+   </Row>
+   <Row ss:Index="2">
+   </Row>
+   <Row ss:Index="3">
+    <Cell ss:Index="1"><Data ss:Type="String">Category</Data></Cell>
+    <Cell ss:Index="2"><Data ss:Type="String">Jan</Data></Cell>
+    <Cell ss:Index="3"><Data ss:Type="String">Feb</Data></Cell>
+    <Cell ss:Index="4"><Data ss:Type="String">Mar</Data></Cell>
+    <Cell ss:Index="5"><Data ss:Type="String">Apr</Data></Cell>
+    <Cell ss:Index="6"><Data ss:Type="String">May</Data></Cell>
+    <Cell ss:Index="7"><Data ss:Type="String">Jun</Data></Cell>
+    <Cell ss:Index="8"><Data ss:Type="String">Total</Data></Cell>
+   </Row>
+   <Row ss:Index="4">
+    <Cell ss:Index="1"><Data ss:Type="String">Rent</Data></Cell>
+    <Cell ss:Index="2"><Data ss:Type="Number">8000</Data></Cell>
+    <Cell ss:Index="3"><Data ss:Type="Number">8000</Data></Cell>
+    <Cell ss:Index="4"><Data ss:Type="Number">8000</Data></Cell>
+    <Cell ss:Index="5"><Data ss:Type="Number">8000</Data></Cell>
+    <Cell ss:Index="6"><Data ss:Type="Number">8000</Data></Cell>
+    <Cell ss:Index="7"><Data ss:Type="Number">8000</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=SUM(RC[-6]:RC[-1])"><Data ss:Type="Number">48000</Data></Cell>
+   </Row>
+   <Row ss:Index="5">
+    <Cell ss:Index="1"><Data ss:Type="String">Marketing</Data></Cell>
+    <Cell ss:Index="2"><Data ss:Type="Number">4000</Data></Cell>
+    <Cell ss:Index="3"><Data ss:Type="Number">4000</Data></Cell>
+    <Cell ss:Index="4"><Data ss:Type="Number">4000</Data></Cell>
+    <Cell ss:Index="5"><Data ss:Type="Number">4500</Data></Cell>
+    <Cell ss:Index="6"><Data ss:Type="Number">4500</Data></Cell>
+    <Cell ss:Index="7"><Data ss:Type="Number">5000</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=SUM(RC[-6]:RC[-1])"><Data ss:Type="Number">26000</Data></Cell>
+   </Row>
+   <Row ss:Index="6">
+    <Cell ss:Index="1"><Data ss:Type="String">Software</Data></Cell>
+    <Cell ss:Index="2"><Data ss:Type="Number">1250</Data></Cell>
+    <Cell ss:Index="3"><Data ss:Type="Number">1250</Data></Cell>
+    <Cell ss:Index="4"><Data ss:Type="Number">1300</Data></Cell>
+    <Cell ss:Index="5"><Data ss:Type="Number">1300</Data></Cell>
+    <Cell ss:Index="6"><Data ss:Type="Number">1300</Data></Cell>
+    <Cell ss:Index="7"><Data ss:Type="Number">1400</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=SUM(RC[-6]:RC[-1])"><Data ss:Type="Number">7800</Data></Cell>
+   </Row>
+   <Row ss:Index="7">
+    <Cell ss:Index="1"><Data ss:Type="String">Insurance</Data></Cell>
+    <Cell ss:Index="2"><Data ss:Type="Number">600</Data></Cell>
+    <Cell ss:Index="3"><Data ss:Type="Number">600</Data></Cell>
+    <Cell ss:Index="4"><Data ss:Type="Number">600</Data></Cell>
+    <Cell ss:Index="5"><Data ss:Type="Number">600</Data></Cell>
+    <Cell ss:Index="6"><Data ss:Type="Number">600</Data></Cell>
+    <Cell ss:Index="7"><Data ss:Type="Number">600</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=SUM(RC[-6]:RC[-1])"><Data ss:Type="Number">3600</Data></Cell>
+   </Row>
+   <Row ss:Index="8">
+    <Cell ss:Index="1"><Data ss:Type="String">Travel</Data></Cell>
+    <Cell ss:Index="2"><Data ss:Type="Number">1200</Data></Cell>
+    <Cell ss:Index="3"><Data ss:Type="Number">900</Data></Cell>
+    <Cell ss:Index="4"><Data ss:Type="Number">1500</Data></Cell>
+    <Cell ss:Index="5"><Data ss:Type="Number">1100</Data></Cell>
+    <Cell ss:Index="6"><Data ss:Type="Number">2000</Data></Cell>
+    <Cell ss:Index="7"><Data ss:Type="Number">1800</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=SUM(RC[-6]:RC[-1])"><Data ss:Type="Number">8500</Data></Cell>
+   </Row>
+   <Row ss:Index="9">
+    <Cell ss:Index="1"><Data ss:Type="String">Utilities</Data></Cell>
+    <Cell ss:Index="2"><Data ss:Type="Number">710</Data></Cell>
+    <Cell ss:Index="3"><Data ss:Type="Number">690</Data></Cell>
+    <Cell ss:Index="4"><Data ss:Type="Number">640</Data></Cell>
+    <Cell ss:Index="5"><Data ss:Type="Number">520</Data></Cell>
+    <Cell ss:Index="6"><Data ss:Type="Number">430</Data></Cell>
+    <Cell ss:Index="7"><Data ss:Type="Number">410</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=SUM(RC[-6]:RC[-1])"><Data ss:Type="Number">3400</Data></Cell>
+   </Row>
+   <Row ss:Index="10">
+    <Cell ss:Index="1"><Data ss:Type="String">Office supplies</Data></Cell>
+    <Cell ss:Index="2"><Data ss:Type="Number">300</Data></Cell>
+    <Cell ss:Index="3"><Data ss:Type="Number">250</Data></Cell>
+    <Cell ss:Index="4"><Data ss:Type="Number">320</Data></Cell>
+    <Cell ss:Index="5"><Data ss:Type="Number">280</Data></Cell>
+    <Cell ss:Index="6"><Data ss:Type="Number">310</Data></Cell>
+    <Cell ss:Index="7"><Data ss:Type="Number">290</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=SUM(RC[-6]:RC[-1])"><Data ss:Type="Number">1750</Data></Cell>
+   </Row>
+   <Row ss:Index="11">
+    <Cell ss:Index="1"><Data ss:Type="String">Consulting</Data></Cell>
+    <Cell ss:Index="2"><Data ss:Type="Number">2500</Data></Cell>
+    <Cell ss:Index="3"><Data ss:Type="Number">0</Data></Cell>
+    <Cell ss:Index="4"><Data ss:Type="Number">2500</Data></Cell>
+    <Cell ss:Index="5"><Data ss:Type="Number">0</Data></Cell>
+    <Cell ss:Index="6"><Data ss:Type="Number">2500</Data></Cell>
+    <Cell ss:Index="7"><Data ss:Type="Number">0</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=SUM(RC[-6]:RC[-1])"><Data ss:Type="Number">7500</Data></Cell>
+   </Row>
+   <Row ss:Index="12">
+    <Cell ss:Index="1"><Data ss:Type="String">Phone</Data></Cell>
+    <Cell ss:Index="2"><Data ss:Type="Number">180</Data></Cell>
+    <Cell ss:Index="3"><Data ss:Type="Number">180</Data></Cell>
+    <Cell ss:Index="4"><Data ss:Type="Number">180</Data></Cell>
+    <Cell ss:Index="5"><Data ss:Type="Number">180</Data></Cell>
+    <Cell ss:Index="6"><Data ss:Type="Number">180</Data></Cell>
+    <Cell ss:Index="7"><Data ss:Type="Number">180</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=SUM(RC[-6]:RC[-1])"><Data ss:Type="Number">1080</Data></Cell>
+   </Row>
+   <Row ss:Index="13">
+    <Cell ss:Index="1"><Data ss:Type="String">Total</Data></Cell>
+    <Cell ss:Index="2" ss:Formula="=SUM(R[-9]C:R[-1]C)"><Data ss:Type="Number">18740</Data></Cell>
+    <Cell ss:Index="3" ss:Formula="=SUM(R[-9]C:R[-1]C)"><Data ss:Type="Number">15870</Data></Cell>
+    <Cell ss:Index="4" ss:Formula="=SUM(R[-9]C:R[-1]C)"><Data ss:Type="Number">19040</Data></Cell>
+    <Cell ss:Index="5" ss:Formula="=SUM(R[-9]C:R[-1]C)"><Data ss:Type="Number">16480</Data></Cell>
+    <Cell ss:Index="6" ss:Formula="=SUM(R[-9]C:R[-1]C)"><Data ss:Type="Number">19820</Data></Cell>
+    <Cell ss:Index="7" ss:Formula="=SUM(R[-9]C:R[-1]C)"><Data ss:Type="Number">17680</Data></Cell>
+    <Cell ss:Index="8" ss:Formula="=SUM(RC[-6]:RC[-1])"><Data ss:Type="Number">107630</Data></Cell>
+   </Row>
+  </Table>
+ </Worksheet>
+ <Worksheet ss:Name="Summary">
+  <Table>
+   <Row ss:Index="1">
+    <Cell ss:Index="1"><Data ss:Type="String">Item</Data></Cell>
+    <Cell ss:Index="2"><Data ss:Type="String">Value</Data></Cell>
+   </Row>
+   <Row ss:Index="2">
+    <Cell ss:Index="1"><Data ss:Type="String">Total spend</Data></Cell>
+    <Cell ss:Index="2" ss:Formula="=Budget!R[11]C[6]"><Data ss:Type="Number">107630</Data></Cell>
+   </Row>
+   <Row ss:Index="3">
+    <Cell ss:Index="1"><Data ss:Type="String">Average per month</Data></Cell>
+    <Cell ss:Index="2" ss:Formula="=R[-1]C/6"><Data ss:Type="Number">17938.333333333332</Data></Cell>
+   </Row>
+   <Row ss:Index="4">
+    <Cell ss:Index="1"><Data ss:Type="String">Approved by</Data></Cell>
+    <Cell ss:Index="2"><Data ss:Type="String">Office manager</Data></Cell>
+   </Row>
+  </Table>
+ </Worksheet>
+</Workbook>
