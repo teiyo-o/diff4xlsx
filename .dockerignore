@@ -5,3 +5,6 @@
 /*.xls*
 /*.ods
 /*.csv
+build/
+dist/
+.pytest_cache/

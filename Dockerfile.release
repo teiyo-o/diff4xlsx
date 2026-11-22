@@ -1,0 +1,16 @@
+# Export only release files with --target release --output type=local,dest=dist
+FROM python:3.12-bookworm AS package
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY src ./src
+COPY samples ./samples
+COPY tests ./tests
+COPY .github/check_binary.py ./
+RUN pip install --no-cache-dir ".[dev]" build pyinstaller \
+    && python -m pytest -q \
+    && python -m build --wheel \
+    && pyinstaller --onefile --name diff4xlsx-linux-x64 src/diff4xlsx/__main__.py \
+    && python check_binary.py dist/diff4xlsx-linux-x64 "$(python -c 'import diff4xlsx; print(diff4xlsx.__version__)')"
+
+FROM scratch AS release
+COPY --from=package /app/dist/ /
