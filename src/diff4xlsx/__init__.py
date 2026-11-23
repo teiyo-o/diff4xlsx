@@ -1,7 +1,11 @@
 """See exactly what changed between two versions of an Excel file."""
 
-from .compare import Change, compare_workbooks
-from .loader import LoadError, load_workbook
+from .compare import Change, compareWorkbooks
+from .loader import LoadError, loadWorkbook
 
-__all__ = ["Change", "LoadError", "compare_workbooks", "load_workbook"]
+# Keep imports from the first release working.
+compare_workbooks = compareWorkbooks
+load_workbook = loadWorkbook
+
+__all__ = ["Change", "LoadError", "compareWorkbooks", "loadWorkbook", "compare_workbooks", "load_workbook"]
 __version__ = "0.1.0"

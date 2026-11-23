@@ -32,14 +32,14 @@ class Macro:
     lines: list[Line]
 
 
-def compare_macros(old: dict[str, str], new: dict[str, str]) -> list[Change]:
+def compareMacros(old: dict[str, str], new: dict[str, str]) -> list[Change]:
     """List the changes between two sets of modules (code by module name)."""
     old_lines = {name: _lines(code) for name, code in old.items()}
     new_lines = {name: _lines(code) for name, code in new.items()}
     changes = []
 
     # A module that is gone while an identical one appeared was renamed.
-    for name in [n for n in old_lines if n not in new_lines and not _is_blank(old_lines[n])]:
+    for name in [n for n in old_lines if n not in new_lines and not _isBlank(old_lines[n])]:
         code = [line.plain for line in old_lines[name]]
         for other in [n for n in new_lines if n not in old_lines]:
             if code == [line.plain for line in new_lines[other]]:
@@ -50,13 +50,15 @@ def compare_macros(old: dict[str, str], new: dict[str, str]) -> list[Change]:
     for name in [*new_lines, *(n for n in old_lines if n not in new_lines)]:
         before, after = old_lines.get(name, []), new_lines.get(name, [])
         # Excel makes an empty module for every new sheet. That isn't worth a line.
-        if (name not in old_lines or name not in new_lines) and _is_blank(before + after):
+        if (name not in old_lines or name not in new_lines) and _isBlank(before + after):
             continue
-        changes.extend(_compare_module(name, before, after))
+
+        changes.extend(_compareModule(name, before, after))
+
     return changes
 
 
-def _compare_module(module: str, old: list[Line], new: list[Line]) -> list[Change]:
+def _compareModule(module: str, old: list[Line], new: list[Line]) -> list[Change]:
     old_macros, old_rest = _split(old)
     new_macros, new_rest = _split(new)
     pairs = {key: key for key in old_macros if key in new_macros}
@@ -68,20 +70,24 @@ def _compare_module(module: str, old: list[Line], new: list[Line]) -> list[Chang
             left_new.remove(match)
 
     found = []  # (line, change)
-    for change in _changed_lines("macro_code_changed", module, "", old_rest, new_rest):
+    for change in _changedLines("macro_code_changed", module, "", old_rest, new_rest):
         found.append(change)
+
     for key, other in pairs.items():
         macro = new_macros[other]
-        found += _changed_lines(
+        found += _changedLines(
             "macro_changed", module, macro.title, old_macros[key].lines, macro.lines
         )
+
     for key, macro in old_macros.items():
         if key not in pairs:
             found.append(_whole("macro_removed", module, macro))
+
     for key in left_new:
         macro = new_macros[key]
         starts_alone = _EVENT.fullmatch(macro.name)
         found.append(_whole("macro_autorun" if starts_alone else "macro_added", module, macro))
+
     return [change for _, change in sorted(found, key=lambda item: item[0])]
 
 
@@ -92,22 +98,26 @@ def _whole(kind: str, module: str, macro: Macro) -> tuple[int, Change]:
         change.before = code
     else:
         change.after = code
+
     if kind == "macro_autorun":
         change.note = "Excel can start this one without a click, if macros are allowed"
+
     return number, change
 
 
-def _changed_lines(kind, module, title, old: list[Line], new: list[Line]) -> list[tuple[int, Change]]:
+def _changedLines(kind, module, title, old: list[Line], new: list[Line]) -> list[tuple[int, Change]]:
     """One change for each group of neighbouring lines that differ."""
     matcher = SequenceMatcher(None, [x.plain for x in old], [x.plain for x in new], autojunk=False)
     found = []
     for tag, a1, a2, b1, b2 in matcher.get_opcodes():
         if tag == "equal":
             continue
+
         gone, came = old[a1:a2], new[b1:b2]
         number = (came or gone)[0].number
         change = Change(kind, module, f"Line {number}", title, _text(gone), _text(came))
         found.append((number, change))
+
     return found
 
 
@@ -124,16 +134,20 @@ def _split(lines: list[Line]) -> tuple[dict[tuple, Macro], list[Line]]:
                 rest[-1].number == (comments[0].number if comments else line.number) - 1
             ):
                 comments.insert(0, rest.pop())
+
             current = Macro(title, start[2], comments)
             # The same macro can exist twice, inside #If ... #Else
             seen[title.casefold()] += 1
             macros[title.casefold(), seen[title.casefold()]] = current
+
         if current is None:
             rest.append(line)
             continue
+
         current.lines.append(line)
         if _END.match(line.text):
             current = None
+
     return macros, rest
 
 
@@ -153,10 +167,11 @@ def _plain(text: str) -> str:
     """
     pieces = _PIECES.split(text)
     pieces[::2] = [" ".join(piece.split()).casefold() for piece in pieces[::2]]
+
     return "\0".join(pieces).strip()
 
 
-def _is_blank(lines: list[Line]) -> bool:
+def _isBlank(lines: list[Line]) -> bool:
     return all(line.plain.startswith("option ") for line in lines)
 
 

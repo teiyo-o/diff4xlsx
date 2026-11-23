@@ -18,6 +18,7 @@ with TemporaryDirectory() as folder:
     )
     if result.returncode != 1 or not report.is_file():
         sys.exit("Expected differences and an Excel report")
+
     if not any(c["kind"] == "formula_replaced" and c["cell"] == "D13"
                for c in json.loads(result.stdout)):
         sys.exit("Missing formula warning in the budget sample")

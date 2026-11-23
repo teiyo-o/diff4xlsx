@@ -14,16 +14,19 @@ def files(tmp_path):
         book = openpyxl.Workbook()
         for row in rows:
             book.active.append(row)
+
         path = tmp_path / name
         book.save(path)
+
         return str(path)
 
     old = save("old.xlsx", [["Item", "Price"], ["Pen", 2], ["Pad", 3], ["Total", "=SUM(B2:B3)"]])
     new = save("new.xlsx", [["Item", "Price"], ["Pen", 2], ["Pad", 4], ["Total", 5]])
+
     return old, new
 
 
-def test_differences(files, capsys):
+def testDifferences(files, capsys):
     assert main([*files]) == 1
     out = capsys.readouterr().out
     assert "Pad, Price" in out
@@ -31,12 +34,12 @@ def test_differences(files, capsys):
     assert "2 changes." in out
 
 
-def test_no_differences(files, capsys):
+def testNoDifferences(files, capsys):
     assert main([files[0], files[0]]) == 0
     assert "No differences found." in capsys.readouterr().out
 
 
-def test_json(files, capsys):
+def testJson(files, capsys):
     assert main([*files, "--json"]) == 1
     found = json.loads(capsys.readouterr().out)
     assert [(c["kind"], c["cell"], c["warning"]) for c in found] == [
@@ -44,7 +47,7 @@ def test_json(files, capsys):
     ]
 
 
-def test_excel_report_shows_formulas_as_text(files, tmp_path):
+def testExcelReportShowsFormulasAsText(files, tmp_path):
     report = tmp_path / "report.xlsx"
     assert main([*files, "-o", str(report)]) == 1
     sheet = openpyxl.load_workbook(report)["Changes"]
@@ -52,7 +55,7 @@ def test_excel_report_shows_formulas_as_text(files, tmp_path):
     assert (before.value, before.data_type) == ("=SUM(B2:B3)", "s")
 
 
-def test_errors_are_explained(files, tmp_path, capsys):
+def testErrorsAreExplained(files, tmp_path, capsys):
     old, new = files
     fake = tmp_path / "fake.xlsx"
     fake.write_text("not a spreadsheet")
@@ -69,4 +72,5 @@ def test_errors_are_explained(files, tmp_path, capsys):
     ]:
         assert main(args) == 2
         assert message in capsys.readouterr().err
+
     assert openpyxl.load_workbook(new).active["B3"].value == 4

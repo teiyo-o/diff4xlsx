@@ -47,21 +47,22 @@ EXPECTED = {
 }
 
 
-def make_all(folder: Path) -> None:
+def makeAll(folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     for version in ("old", "new"):
         is_new = version == "new"
         _budget(folder / f"budget_{version}.xlsx", is_new)
         _employees(folder / f"employees_{version}.xlsx", is_new)
-        _price_list(folder / f"price_list_{version}.xlsx", is_new)
+        _priceList(folder / f"price_list_{version}.xlsx", is_new)
         # The same tables in other formats. The .ods files were converted by LibreOffice.
         employees, budget = folder / f"employees_{version}.xlsx", folder / f"budget_{version}.xlsx"
         for suffix, delimiter in ((".csv", ","), (".tsv", "\t"), (".txt", ";")):
-            _save_as_text(employees, employees.with_suffix(suffix), delimiter)
-        _save_as_xml(budget, budget.with_suffix(".xml"))
+            _saveAsText(employees, employees.with_suffix(suffix), delimiter)
+
+        _saveAsXml(budget, budget.with_suffix(".xml"))
 
 
-def _save_as_text(source: Path, path: Path, delimiter: str) -> None:
+def _saveAsText(source: Path, path: Path, delimiter: str) -> None:
     sheet = openpyxl.load_workbook(source, data_only=True).active
     with open(path, "w", encoding="utf-8", newline="") as file:
         for row in sheet.iter_rows(values_only=True):
@@ -69,7 +70,7 @@ def _save_as_text(source: Path, path: Path, delimiter: str) -> None:
             csv.writer(file, delimiter=delimiter, lineterminator="\n").writerow(row)
 
 
-def _save_as_xml(source: Path, path: Path) -> None:
+def _saveAsXml(source: Path, path: Path) -> None:
     """Write the older XML format of Excel, where formulas count from their own cell."""
 
     def relative(match, row, col):
@@ -88,17 +89,22 @@ def _save_as_xml(source: Path, path: Path) -> None:
                 value = results[sheet.title][cell.coordinate].value
                 if value is None:
                     continue
+
                 formula = ""
                 if cell.data_type == "f":
                     text = re.sub(
                         r"\b([A-Z]+)(\d+)\b", lambda m: relative(m, cell.row, cell.column), cell.value
                     )
                     formula = f' ss:Formula="{escape(text)}"'
+
                 kind = "String" if isinstance(value, str) else "Number"
                 lines.append(f'    <Cell ss:Index="{cell.column}"{formula}>'
                              f'<Data ss:Type="{kind}">{escape(str(value))}</Data></Cell>')
+
             lines.append("   </Row>")
+
         lines += ["  </Table>", " </Worksheet>"]
+
     path.write_text("\n".join([*lines, "</Workbook>", ""]), encoding="utf-8")
 
 
@@ -118,6 +124,7 @@ class Book:
         sheet = self.book.add_worksheet(name)
         sheet.set_column(0, 0, 20)
         sheet.set_column(1, 8, 13)
+
         return sheet
 
 
@@ -150,6 +157,7 @@ def _budget(path: Path, is_new: bool) -> None:
         sheet.write_row(row, 1, lines[name], b.money)
         sheet.write_formula(row, 7, f"=SUM(B{row + 1}:G{row + 1})", b.money, sum(lines[name]))
         row += 1
+
     sheet.write(row, 0, "Total", b.bold)
     grand = 0
     for index in range(6):
@@ -160,7 +168,9 @@ def _budget(path: Path, is_new: bool) -> None:
             sheet.write_number(row, index + 1, total, b.bold)
         else:
             sheet.write_formula(row, index + 1, f"=SUM({column}4:{column}{row})", b.bold, total)
+
         grand += total
+
     sheet.write_formula(row, 7, f"=SUM(B{row + 1}:G{row + 1})", b.bold, grand)
 
     summary = b.sheet("Summary")
@@ -195,6 +205,7 @@ def _employees(path: Path, is_new: bool) -> None:
         people = [p for p in people if p[0] != 1008]
         people.append([1012, "Lea Standin", "Finance", date(2026, 10, 1), 57000])
         end = 11
+
     b = Book(path)
     sheet = b.sheet("Employees")
     sheet.write_row("A1", ["Employee ID", "Name", "Department", "Start date", "Salary"], b.head)
@@ -207,12 +218,13 @@ def _employees(path: Path, is_new: bool) -> None:
         row += 1
         if row <= end:
             counted += person[4]
+
     sheet.write(row, 0, "Total payroll", b.bold)
     sheet.write_formula(row, 4, f"=SUM(E2:E{end})", b.bold, counted)
     b.book.close()
 
 
-def _price_list(path: Path, is_new: bool) -> None:
+def _priceList(path: Path, is_new: bool) -> None:
     items = [
         ["SKU-101", "Desk lamp", 34.9, 120],
         ["SKU-102", "Office chair", 129, 40],
@@ -226,6 +238,7 @@ def _price_list(path: Path, is_new: bool) -> None:
     if is_new:
         items[1][2] = 139
         items.sort(key=lambda item: -item[2])
+
     b = Book(path)
     sheet = b.sheet("Prices")
     header = ["SKU", "Product", "Price", "In stock" if is_new else "Qty", "Stock value"]
@@ -236,17 +249,20 @@ def _price_list(path: Path, is_new: bool) -> None:
             sheet.write_string(row, 2, "24.50")
         else:
             sheet.write_number(row, 2, price, b.price)
+
         sheet.write_number(row, 3, stock)
         sheet.write_formula(row, 4, f"=C{row + 1}*D{row + 1}", b.price, price * stock)
         if is_new:
             sheet.write(row, 5, "Northwind Demo" if row % 2 else "Sample Supply Co")
+
     if not is_new:
         old = b.sheet("Old prices")
         old.write_row("A1", ["SKU", "Price in 2024"], b.head)
         for row, item in enumerate(items, 1):
             old.write_row(row, 0, [item[0], round(item[2] * 0.9, 2)])
+
     b.book.close()
 
 
 if __name__ == "__main__":
-    make_all(Path(sys.argv[1]) if len(sys.argv) > 1 else HERE)
+    makeAll(Path(sys.argv[1]) if len(sys.argv) > 1 else HERE)

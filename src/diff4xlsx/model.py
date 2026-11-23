@@ -33,12 +33,13 @@ class Sheet:
     def columns(self) -> list[int]:
         return sorted({col for cells in self.rows.values() for col in cells})
 
-    def results_only(self) -> Sheet:
+    def resultsOnly(self) -> Sheet:
         """The same sheet as if every formula had been typed in as its result."""
         sheet = Sheet(self.name)
         for row, cells in self.rows.items():
             for col, cell in cells.items():
                 sheet.put(row, col, Cell(cell.value, None, cell.number_format))
+
         return sheet
 
 

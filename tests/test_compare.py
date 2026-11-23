@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from diff4xlsx import compare_workbooks
+from diff4xlsx import compareWorkbooks
 from diff4xlsx.loader import Cell, Sheet
 
 
@@ -16,18 +16,21 @@ def make(rows, name="Sheet1"):
         for c, value in enumerate(row, 1):
             if value is None:
                 continue
+
             if isinstance(value, tuple):
                 cell = Cell(value[1], value[0])
             elif isinstance(value, str) and value.startswith("="):
                 cell = Cell(None, value)
             else:
                 cell = Cell(value)
+
             sheet.rows.setdefault(r, {})[c] = cell
+
     return sheet
 
 
 def diff(old, new, key=None):
-    changes = compare_workbooks({"Sheet1": make(old)}, {"Sheet1": make(new)}, key)
+    changes = compareWorkbooks({"Sheet1": make(old)}, {"Sheet1": make(new)}, key)
     return [(c.kind, c.cell) for c in changes]
 
 
@@ -40,7 +43,7 @@ STOCK = [
 ]
 
 
-def test_inserted_row_does_not_report_shifted_formulas():
+def testInsertedRowDoesNotReportShiftedFormulas():
     new = [
         STOCK[0],
         ["Clip", 1, 5, "=B2*C2"],
@@ -52,7 +55,7 @@ def test_inserted_row_does_not_report_shifted_formulas():
     assert diff(STOCK, new) == [("row_added", "Row 2")]
 
 
-def test_inserted_column_does_not_report_shifted_formulas():
+def testInsertedColumnDoesNotReportShiftedFormulas():
     new = [
         ["Item", "Colour", "Price", "Count", "Value"],
         ["Pen", "red", 2, 10, "=C2*D2"],
@@ -63,60 +66,60 @@ def test_inserted_column_does_not_report_shifted_formulas():
     assert diff(STOCK, new) == [("column_added", "B")]
 
 
-def test_deleted_last_row_shrinks_the_total_silently():
+def testDeletedLastRowShrinksTheTotalSilently():
     new = STOCK[:3] + [["Total", None, None, "=SUM(D2:D3)"]]
     assert diff(STOCK, new) == [("row_removed", "Row 4")]
 
 
-def test_formula_pointing_at_another_cell_is_reported():
+def testFormulaPointingAtAnotherCellIsReported():
     new = [row[:] for row in STOCK]
     new[2][3] = "=B3*C4"
     assert diff(STOCK, new) == [("formula_changed", "D3")]
 
 
-def test_total_that_lost_a_row_is_reported():
+def testTotalThatLostARowIsReported():
     new = [row[:] for row in STOCK]
     new[4][3] = "=SUM(D2:D3)"
     assert diff(STOCK, new) == [("formula_changed", "D5")]
 
 
-def test_dollar_signs_spaces_and_case_in_formulas_are_ignored():
+def testDollarSignsSpacesAndCaseInFormulasAreIgnored():
     new = [row[:] for row in STOCK]
     new[4][3] = "=sum( $D$2:$D$4 )"
     assert diff(STOCK, new) == []
 
 
-def test_formulas_over_several_sheets():
+def testFormulasOverSeveralSheets():
     def book(formula):
         data = [["Item", "Price"], ["a", 1], ["b", 2]]
         sheets = {name: make(data, name) for name in ("Jan", "Feb", "Mar")}
         return {**sheets, "Sum": make([["What", "Value"], ["All", formula]], "Sum")}
 
     old = book("=SUM(Jan:Mar!B2)")
-    assert compare_workbooks(old, book("=SUM(Jan:Mar!B2)")) == []
-    assert [c.kind for c in compare_workbooks(old, book("=SUM(Jan:Feb!B2)"))] == ["formula_changed"]
+    assert compareWorkbooks(old, book("=SUM(Jan:Mar!B2)")) == []
+    assert [c.kind for c in compareWorkbooks(old, book("=SUM(Jan:Feb!B2)"))] == ["formula_changed"]
 
 
-def test_rows_with_only_formulas():
+def testRowsWithOnlyFormulas():
     old = [["Item", "Price"], ["a", 1], ["b", 2], [None, "=SUM(B2:B3)"], [None, "=B4/2"]]
     new = [*old[:4], [None, "=B4/3"]]
     assert diff(old, old) == []
     assert diff(old, new) == [("formula_changed", "B5")]
 
 
-def test_swapped_columns_are_mentioned():
+def testSwappedColumnsAreMentioned():
     old = [["Item", "Price", "Count"], ["a", 1, 7], ["b", 2, 8]]
     new = [["Item", "Count", "Price"], ["a", 7, 1], ["b", 8, 3]]
     assert diff(old, new) == [("columns_reordered", ""), ("value_changed", "C3")]
 
 
-def test_running_total_does_not_warn_about_new_rows():
+def testRunningTotalDoesNotWarnAboutNewRows():
     old = [["Day", "Sold", "So far"]] + [[f"d{i}", i, f"=SUM(B$2:B{i + 1})"] for i in range(1, 6)]
     new = [["Day", "Sold", "So far"]] + [[f"d{i}", i, f"=SUM(B$2:B{i + 1})"] for i in range(1, 7)]
     assert diff(old, new) == [("row_added", "Row 7")]
 
 
-def test_new_column_left_out_of_row_totals_is_one_warning():
+def testNewColumnLeftOutOfRowTotalsIsOneWarning():
     old = [["Team", "Q1", "Q2", "Total"]] + [[t, 5, 6, f"=SUM(B{r}:C{r})"] for r, t in enumerate("abc", 2)]
     new = [["Team", "Q1", "Q2", "Q3", "Total"]] + [
         [t, 5, 6, 7, f"=SUM(B{r}:C{r})"] for r, t in enumerate("abc", 2)
@@ -142,19 +145,19 @@ def test_new_column_left_out_of_row_totals_is_one_warning():
         (5, 5.0, None),
     ],
 )
-def test_kinds_of_cell_changes(before, after, kind):
+def testKindsOfCellChanges(before, after, kind):
     old = [["Item", "Note", "X"], ["a", "one", before], ["b", "two", 8], ["c", "three", 9]]
     new = [["Item", "Note", "X"], ["a", "one", after], ["b", "two", 8], ["c", "three", 9]]
     assert diff(old, new) == ([(kind, "C2")] if kind else [])
 
 
-def test_rows_without_an_id_and_with_duplicates():
+def testRowsWithoutAnIdAndWithDuplicates():
     old = [["Name", "City", "Paid"], ["Ann", "Rome", "yes"], ["Ann", "Rome", "yes"], ["Bob", "Oslo", "no"]]
     new = [["Name", "City", "Paid"], ["Ann", "Rome", "yes"], ["Bob", "Oslo", "yes"]]
     assert sorted(diff(old, new)) == [("row_removed", "Row 3"), ("value_changed", "C3")]
 
 
-def test_line_numbers_are_not_used_as_ids():
+def testLineNumbersAreNotUsedAsIds():
     names = ["pen", "pad", "ink", "cap", "jar", "mug"]
     old = [["No", "Item", "Price"]] + [[i, n, len(n) * 7 + i] for i, n in enumerate(names, 1)]
     new = [old[0], [1, "bag", 99]] + [[no + 1, item, price] for no, item, price in old[1:]]
@@ -163,19 +166,19 @@ def test_line_numbers_are_not_used_as_ids():
     assert not [f for f in found if f[1].startswith(("B", "C"))]  # only the numbers shifted
 
 
-def test_renamed_row_with_the_same_numbers_is_one_change():
+def testRenamedRowWithTheSameNumbersIsOneChange():
     old = [["Item", "Jan", "Feb", "Mar"], ["Rent", 10, 20, 30], ["Travel", 41, 52, 63], ["Food", 7, 8, 9]]
     new = [["Item", "Jan", "Feb", "Mar"], ["Rent", 10, 20, 30], ["Trips", 41, 52, 63], ["Food", 7, 8, 9]]
     assert diff(old, new) == [("value_changed", "A3")]
 
 
-def test_replaced_person_is_not_a_renamed_row():
+def testReplacedPersonIsNotARenamedRow():
     old = [["ID", "Name", "Team", "Role", "Pay"], [1, "Ann", "IT", "Dev", 10], [2, "Bob", "HR", "Lead", 20], [3, "Cid", "IT", "Ops", 30]]
     new = [["ID", "Name", "Team", "Role", "Pay"], [1, "Ann", "IT", "Dev", 10], [4, "Dee", "HR", "Lead", 25], [3, "Cid", "IT", "Ops", 30]]
     assert sorted(diff(old, new)) == [("row_added", "Row 3"), ("row_removed", "Row 3")]
 
 
-def test_key_can_be_chosen():
+def testKeyCanBeChosen():
     old = [["Name", "Code", "Qty"], ["x", "A", 1], ["y", "B", 2], ["z", "C", 3]]
     new = [["Name", "Code", "Qty"], ["x", "B", 2], ["y", "A", 1], ["z", "C", 3]]
     assert diff(old, new, key="code") == [
@@ -183,19 +186,19 @@ def test_key_can_be_chosen():
     ]
 
 
-def test_table_without_headers():
+def testTableWithoutHeaders():
     old = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
     new = [[1, 2, 3], [4, 5, 60], [7, 8, 9]]
     assert diff(old, new) == [("value_changed", "C2")]
 
 
-def test_note_typed_beside_the_table():
+def testNoteTypedBesideTheTable():
     old = [["Item", "Price"], ["a", 1], ["b", 2]]
     new = [["Item", "Price"], ["a", 1, None, "check this"], ["b", 2]]
     assert diff(old, new) == [("cell_filled", "D2")]
 
 
-def test_edited_note_is_one_change():
+def testEditedNoteIsOneChange():
     table = [["Item", "Price"], ["a", 1], ["b", 2]]
     old = [*table, ["Prices are valid until the end of March"], ["Ask Ann about discounts"]]
     new = [*table, ["Prices are valid until the end of April"], ["All sales are final"]]
@@ -204,27 +207,27 @@ def test_edited_note_is_one_change():
     ]
 
 
-def test_empty_sheets():
+def testEmptySheets():
     assert diff([], []) == []
     assert diff([], [["a", "b"]]) == [("row_added", "Row 1")]
 
 
-def test_renamed_sheet_and_formulas_that_point_at_it():
+def testRenamedSheetAndFormulasThatPointAtIt():
     data = [["Item", "Price"], ["a", 1], ["b", 2]]
     link = [["What", "Value"], ["Sum", "=SUM('My data'!B2:B3)"]]
     link_new = [["What", "Value"], ["Sum", "=SUM(Data!B2:B3)"]]
     old = {"My data": make(data, "My data"), "Main": make(link, "Main")}
     new = {"Data": make(data, "Data"), "Main": make(link_new, "Main")}
-    assert [c.kind for c in compare_workbooks(old, new)] == ["sheet_renamed"]
+    assert [c.kind for c in compareWorkbooks(old, new)] == ["sheet_renamed"]
 
 
 @pytest.mark.parametrize("block", range(6))
-def test_random_edits_are_found_exactly(block):
+def testRandomEditsAreFoundExactly(block):
     for seed in range(block * 50, block * 50 + 50):
-        _check_random_edits(random.Random(seed), seed)
+        _checkRandomEdits(random.Random(seed), seed)
 
 
-def _check_random_edits(rng, seed):
+def _checkRandomEdits(rng, seed):
     """Build a random table, edit a copy at random and compare the result with the edits."""
     count = rng.randint(8, 60)
     ids = rng.sample(range(1000, 9999), count + 6)
@@ -242,11 +245,14 @@ def _check_random_edits(rng, seed):
         col = rng.randint(1, 3)
         new_records[index][col] = "pink" if col == 1 else new_records[index][col] + 1000
         changed[new_records[index][0]] = col
+
     for index in sorted(rng.sample([i for i in range(count) if i not in edited], rng.randint(0, 3)), reverse=True):
         expected.append(("row_removed", f"Row {index + 2}"))
         del new_records[index]
+
     if rng.random() < 0.3:
         rng.shuffle(new_records)
+
     added = spare[: rng.randint(0, 3)]
     for record in added:
         new_records.insert(rng.randint(0, len(new_records)), record)
@@ -255,6 +261,7 @@ def _check_random_edits(rng, seed):
     kept = [order[r[0]] for r in new_records if r[0] in order]
     if kept != sorted(kept):
         expected.append(("rows_reordered", ""))
+
     for row, record in enumerate(new_records, 2):
         if record in added:
             expected.append(("row_added", f"Row {row}"))

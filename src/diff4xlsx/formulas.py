@@ -39,31 +39,38 @@ def tokens(formula: str) -> tuple[tuple[str, Ref | None], ...]:
         parts = Tokenizer(formula).items
     except Exception:  # unusual syntax: the caller falls back to comparing the text
         return ()
+
     return tuple(
-        (part.value.casefold(), parse_ref(part.value) if part.subtype == Token.RANGE else None)
+        (part.value.casefold(), parseRef(part.value) if part.subtype == Token.RANGE else None)
         for part in parts
         if part.type != Token.WSPACE
     )
 
 
-def parse_ref(text: str) -> Ref | None:
+def parseRef(text: str) -> Ref | None:
     for pattern in (_CELLS, _COLUMNS, _ROWS):
         match = pattern.fullmatch(text)
         if not match:
             continue
+
         found = match.groupdict()
         sheet = found["sheet"]
         if sheet:
             if "[" in sheet:  # another workbook
                 return None
+
             sheet = sheet[1:-1].replace("''", "'") if sheet.startswith("'") else sheet
+
         rows = cols = None
         if found.get("r1"):
             rows = tuple(sorted((int(found["r1"]), int(found.get("r2") or found["r1"]))))
+
         if found.get("c1"):
             letters = found["c1"], found.get("c2") or found["c1"]
             cols = tuple(sorted(column_index_from_string(c.upper()) for c in letters))
+
         return Ref(sheet, rows, cols, ":" not in text)
+
     return None
 
 
@@ -77,20 +84,23 @@ class FormulaComparer:
         old_parts, new_parts = tokens(old), tokens(new)
         if not old_parts or not new_parts:
             return old == new
+
         if len(old_parts) != len(new_parts):
             return False
+
         return all(
-            self._same_ref(a, b, sheet) if a and b else a_text == b_text
+            self._sameRef(a, b, sheet) if a and b else a_text == b_text
             for (a_text, a), (b_text, b) in zip(old_parts, new_parts)
         )
 
-    def _same_ref(self, old: Ref, new: Ref, current: SheetMatch) -> bool:
+    def _sameRef(self, old: Ref, new: Ref, current: SheetMatch) -> bool:
         cache_key = (current.old.name, old, new)
         if cache_key not in self._cache:
-            self._cache[cache_key] = self._check_ref(old, new, current)
+            self._cache[cache_key] = self._checkRef(old, new, current)
+
         return self._cache[cache_key]
 
-    def _check_ref(self, old: Ref, new: Ref, current: SheetMatch) -> bool:
+    def _checkRef(self, old: Ref, new: Ref, current: SheetMatch) -> bool:
         if old.single != new.single:
             return False
         # Jan:Mar!B2 covers all sheets from Jan to Mar, so both ends must match.
@@ -99,17 +109,22 @@ class FormulaComparer:
         targets = [self._sheets.get(name) for name in old_sheets]
         if None in targets:  # points at a sheet that is gone
             return False
+
         if [match.new.name.casefold() for match in targets] != new_sheets:
             return False
+
         target = targets[0]
         for axis, a, b in ((target.rows, old.rows, new.rows), (target.cols, old.cols, new.cols)):
             if (a is None) != (b is None):
                 return False
+
             if a is None:
                 continue
+
             if old.single:
                 if axis.map(a[0]) != b[0]:
                     return False
-            elif not axis.same_span(*a, *b):
+            elif not axis.sameSpan(*a, *b):
                 return False
+
         return True

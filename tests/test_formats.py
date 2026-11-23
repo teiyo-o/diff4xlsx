@@ -10,12 +10,12 @@ from pathlib import Path
 import openpyxl
 import pytest
 
-from diff4xlsx import compare_workbooks, load_workbook
+from diff4xlsx import compareWorkbooks, loadWorkbook
 from diff4xlsx.cli import main
-from diff4xlsx.display import looks_the_same
+from diff4xlsx.display import looksTheSame
 from diff4xlsx.model import Cell
-from diff4xlsx.text_formats import find_delimiter, typed
-from diff4xlsx.xml_formats import a1_formula, ods_formula
+from diff4xlsx.text_formats import findDelimiter, typed
+from diff4xlsx.xml_formats import a1Formula, odsFormula
 
 FILES = Path(__file__).parent / "files"
 SAMPLES = Path(__file__).parents[1] / "samples"
@@ -29,28 +29,28 @@ def write(folder, name, content, encoding="utf-8"):
 
 def values(path):
     """All cells of the first sheet, as lists without the empty ones."""
-    sheet = next(iter(load_workbook(path).values()))
+    sheet = next(iter(loadWorkbook(path).values()))
     return [[c.value for c in cells.values()] for cells in sheet.rows.values()]
 
 
 def diff(old, new):
-    changes = compare_workbooks(load_workbook(old), load_workbook(new))
+    changes = compareWorkbooks(loadWorkbook(old), loadWorkbook(new))
     return [(c.kind, c.cell) for c in changes if not c.knock_on]
 
 
-# ---------------------------------------------------------------- converted files
+# Converted files
 
 
 @pytest.mark.parametrize("version", ["old", "new"])
 @pytest.mark.parametrize("suffix", ["xls", "ods"])
-def test_converted_file_equals_the_original(version, suffix):
+def testConvertedFileEqualsTheOriginal(version, suffix):
     folder = SAMPLES if suffix == "ods" else FILES
     assert diff(SAMPLES / f"budget_{version}.xlsx", folder / f"budget_{version}.{suffix}") == []
 
 
 @pytest.mark.parametrize("old", ["xlsx", "xml", "ods"])
 @pytest.mark.parametrize("new", ["xlsx", "xml", "ods"])
-def test_types_with_formulas_find_the_same_changes(old, new):
+def testTypesWithFormulasFindTheSameChanges(old, new):
     found = diff(SAMPLES / f"budget_old.{old}", SAMPLES / f"budget_new.{new}")
     assert sorted(found) == [
         ("formula_replaced", "D13"), ("row_added", "Row 7"), ("row_removed", "Row 8"),
@@ -60,7 +60,7 @@ def test_types_with_formulas_find_the_same_changes(old, new):
 
 @pytest.mark.parametrize("old", ["xlsx", "csv", "tsv", "txt"])
 @pytest.mark.parametrize("new", ["csv", "tsv", "txt"])
-def test_text_types_find_the_same_changes(old, new):
+def testTextTypesFindTheSameChanges(old, new):
     found = diff(SAMPLES / f"employees_old.{old}", SAMPLES / f"employees_new.{new}")
     assert sorted(found) == [
         ("row_added", "Row 12"), ("row_removed", "Row 9"),
@@ -68,7 +68,7 @@ def test_text_types_find_the_same_changes(old, new):
     ]
 
 
-def test_xls_compares_results_and_says_so(capsys):
+def testXlsComparesResultsAndSaysSo(capsys):
     assert main([str(FILES / "budget_old.xls"), str(FILES / "budget_new.xls")]) == 1
     captured = capsys.readouterr()
     assert "the formulas in budget_old.xls can't be read" in captured.err
@@ -76,7 +76,7 @@ def test_xls_compares_results_and_says_so(capsys):
     assert "Marketing, Mar" in captured.out
 
 
-# ---------------------------------------------------------------- text
+# Text
 
 
 @pytest.mark.parametrize(
@@ -89,7 +89,7 @@ def test_xls_compares_results_and_says_so(capsys):
         ("03/04/2026", "03/04/2026"), ("2026-13-45", "2026-13-45"), ("1e5", "1e5"), ("", ""),
     ],
 )
-def test_typed(text, value):
+def testTyped(text, value):
     assert typed(text) == value and type(typed(text)) is type(value)
 
 
@@ -100,17 +100,17 @@ def test_typed(text, value):
         ("Name,Note\nx,one; two\ny,three\nz,four\n", ","), ("just\nlines\n", None), ('"a;b",c\n"d;e",f\n', ","),
     ],
 )
-def test_find_delimiter(text, delimiter):
-    assert find_delimiter(text) == delimiter
+def testFindDelimiter(text, delimiter):
+    assert findDelimiter(text) == delimiter
 
 
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16", "utf-16-le", "cp1252"])
-def test_encodings(tmp_path, encoding):
+def testEncodings(tmp_path, encoding):
     path = write(tmp_path, "a.csv", "Café;Preis\nTée;5\n", encoding)
     assert values(path) == [["Café", "Preis"], ["Tée", 5]]
 
 
-def test_csv_changes(tmp_path):
+def testCsvChanges(tmp_path):
     old = write(tmp_path, "march.csv", 'Code,Name,Price\n007,"Pen, blue",2.50\n008,Pad,3\n009,Ink,4\n')
     new = write(tmp_path, "april.csv", 'Code,Name,Price\n007,"Pen, blue",2.5\n010,Cap,9\n008,Pad,3.75\n009,Ink,4\n')
     assert diff(old, new) == [("row_added", "Row 3"), ("value_changed", "C4")]
@@ -148,26 +148,27 @@ SAP = "-----------\n|Mat |Stk|\n-----------\n|0001|5  |\n|0002|7  |\n|0003|8  |\
         ("A,B,C\n1,x,5\n2,y,6\n", "A,C,B\n1,5,x\n2,6,y\n", [("columns_reordered", "")]),
     ],
 )
-def test_messy_text_files(tmp_path, old, new, expected):
+def testMessyTextFiles(tmp_path, old, new, expected):
     assert sorted(diff(write(tmp_path, "old.txt", old), write(tmp_path, "new.txt", new))) == expected
 
 
-def test_code_stored_as_text_in_the_workbook(tmp_path):
+def testCodeStoredAsTextInTheWorkbook(tmp_path):
     book = openpyxl.Workbook()
     for row in (["Material", "Stock"], ["62568", 5], ["47030", 6], ["00815", 7]):
         book.active.append(row)
+
     book.save(tmp_path / "a.xlsx")
     export = write(tmp_path, "b.csv", "Material,Stock\n62568,5\n47030,9\n00815,7\n")
     assert diff(tmp_path / "a.xlsx", export) == [("value_changed", "B3")]
 
 
-def test_csv_with_another_delimiter_is_not_a_change(tmp_path):
+def testCsvWithAnotherDelimiterIsNotAChange(tmp_path):
     old = write(tmp_path, "a.csv", "Code,Name\n1,Pen\n2,Pad\n")
     new = write(tmp_path, "b.txt", "sep=|\nCode|Name\n1|Pen\n2|Pad\n")
     assert diff(old, new) == []
 
 
-def test_csv_is_compared_with_the_most_similar_sheet(tmp_path, capsys):
+def testCsvIsComparedWithTheMostSimilarSheet(tmp_path, capsys):
     lines = ["Item,Value", "Total spend,107630", "Average per month,17938.333333333332", "Approved by,Somebody"]
     path = write(tmp_path, "export.csv", "\n".join(lines))
     assert main([str(SAMPLES / "budget_old.xlsx"), str(path)]) == 1
@@ -194,11 +195,11 @@ def test_csv_is_compared_with_the_most_similar_sheet(tmp_path, capsys):
         ("Pen ", "General", "Pen", True), ("Pen", "General", "Pad", False),
     ],
 )
-def test_csv_value_written_as_the_cell_looks(value, number_format, shown, same):
-    assert looks_the_same(Cell(value, None, number_format), shown) is same
+def testCsvValueWrittenAsTheCellLooks(value, number_format, shown, same):
+    assert looksTheSame(Cell(value, None, number_format), shown) is same
 
 
-def test_workbook_equals_its_own_formatted_export(tmp_path):
+def testWorkbookEqualsItsOwnFormattedExport(tmp_path):
     lines = [
         "SKU;Price in 2024", "SKU-101;31,41", "SKU-102;116,1", "SKU-103;404,1", "SKU-104;80,55",
         "SKU-105;22,05", "SKU-106;67,5", "SKU-107;89,1", "SKU-108;143,1",
@@ -210,14 +211,14 @@ def test_workbook_equals_its_own_formatted_export(tmp_path):
     assert diff(SAMPLES / "price_list_old.xlsx", export) == [("value_changed", "B4")]
 
 
-def test_long_codes_are_told_apart(tmp_path):
+def testLongCodesAreToldApart(tmp_path):
     codes = [4006381333931 + i for i in range(20)]
     old = write(tmp_path, "a.csv", "EAN,Stock\n" + "".join(f"{c},{c % 7}\n" for c in codes))
     new = write(tmp_path, "b.csv", "EAN,Stock\n" + "".join(f"{c},{c % 7}\n" for c in codes if c != codes[9]))
     assert diff(old, new) == [("row_removed", "Row 11")]
 
 
-# ---------------------------------------------------------------- web pages
+# Web pages
 
 
 PAGE = """<html><head><style>td {color: red}</style></head><body>
@@ -228,21 +229,21 @@ PAGE = """<html><head><style>td {color: red}</style></head><body>
 <tr><td>Pad<br>large</td><td x:num="46085">2026-03-04</td></tr></table></body></html>"""
 
 
-def test_html_saved_as_xls(tmp_path):
+def testHtmlSavedAsXls(tmp_path):
     path = write(tmp_path, "export.xls", PAGE)
     assert values(path) == [
         ["Stock list"], ["Item", "Count"], ["Pen", 1234.5], [7], ["Pad\nlarge", datetime(2026, 3, 4)],
     ]
-    sheet = load_workbook(path)["export"]
+    sheet = loadWorkbook(path)["export"]
     assert sheet.get(4, 2).value == 7  # to the right of the cell that spans two rows
 
 
-def test_text_saved_as_xls(tmp_path):
+def testTextSavedAsXls(tmp_path):
     path = write(tmp_path, "sap.xls", "Material\tStock\r\n000123\t5\r\n", "utf-16")
     assert values(path) == [["Material", "Stock"], ["000123", 5]]
 
 
-# ---------------------------------------------------------------- XML
+# XML
 
 
 XML = """<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>
@@ -255,8 +256,8 @@ XML = """<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>
 </Table></Worksheet></Workbook>"""
 
 
-def test_excel_xml(tmp_path):
-    sheet = load_workbook(write(tmp_path, "a.xml", XML))["Costs"]
+def testExcelXml(tmp_path):
+    sheet = loadWorkbook(write(tmp_path, "a.xml", XML))["Costs"]
     assert sheet.get(3, 2).value == 800
     assert (sheet.get(4, 2).formula, sheet.get(4, 2).value) == ("=SUM(B2:B3)", 800)
     assert sheet.get(5, 1).value == datetime(2026, 3, 4)
@@ -270,8 +271,8 @@ def test_excel_xml(tmp_path):
         ("=ROUND('R C'!RC,2)", "=ROUND('R C'!C5,2)"),
     ],
 )
-def test_a1_formula(formula, expected):
-    assert a1_formula(formula, row=5, col=3) == expected
+def testA1Formula(formula, expected):
+    assert a1Formula(formula, row=5, col=3) == expected
 
 
 @pytest.mark.parametrize(
@@ -287,11 +288,11 @@ def test_a1_formula(formula, expected):
         ('of:=IF([.A1]="a;[.B1]";[$\'My data\'.$B$2:.$C$3];0)', "=IF(A1=\"a;[.B1]\",'My data'!$B$2:$C$3,0)"),
     ],
 )
-def test_ods_formula(formula, expected):
-    assert ods_formula(formula) == expected
+def testOdsFormula(formula, expected):
+    assert odsFormula(formula) == expected
 
 
-def test_ods_true_and_false_are_not_formulas(tmp_path):
+def testOdsTrueAndFalseAreNotFormulas(tmp_path):
     names = "".join(
         f' xmlns:{short}="urn:oasis:names:tc:opendocument:xmlns:{short}:1.0"' for short in ("office", "table", "text")
     )
@@ -307,19 +308,21 @@ def test_ods_true_and_false_are_not_formulas(tmp_path):
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("content.xml", content)
         archive.writestr("META-INF/manifest.xml", "<manifest/>")
-    cells = {r: (c[1].value, c[1].formula) for r, c in load_workbook(path)["A"].rows.items()}
+
+    cells = {r: (c[1].value, c[1].formula) for r, c in loadWorkbook(path)["A"].rows.items()}
     assert cells == {1: (True, None), 2: (True, None), 1048573: (False, "=TODAY()")}
 
 
-# ---------------------------------------------------------------- problems
+# Problems
 
 
-def test_problems_are_explained(tmp_path, capsys):
+def testProblemsAreExplained(tmp_path, capsys):
     good = str(SAMPLES / "budget_old.xlsx")
     broken = write(tmp_path, "broken.xlsx", b"PK\x03\x04 cut off")
     other_zip = tmp_path / "photos.zip"
     with zipfile.ZipFile(other_zip, "w") as archive:
         archive.writestr("a.txt", "hello")
+
     for path, message in [
         (broken, "damaged or not a spreadsheet"),
         (other_zip, "damaged or not a spreadsheet"),
