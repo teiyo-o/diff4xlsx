@@ -21,6 +21,7 @@ class Cell:
 class Sheet:
     name: str
     rows: dict[int, dict[int, Cell]] = field(default_factory=dict)
+    source: Any = None  # the openpyxl worksheet it came from, if any, for its formatting
 
     def get(self, row: int, col: int) -> Cell | None:
         return self.rows.get(row, {}).get(col)
@@ -35,7 +36,7 @@ class Sheet:
 
     def resultsOnly(self) -> Sheet:
         """The same sheet as if every formula had been typed in as its result."""
-        sheet = Sheet(self.name)
+        sheet = Sheet(self.name, source=self.source)
         for row, cells in self.rows.items():
             for col, cell in cells.items():
                 sheet.put(row, col, Cell(cell.value, None, cell.number_format))

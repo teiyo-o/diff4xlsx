@@ -147,7 +147,7 @@ def _readXlsx(data: bytes, name: str) -> list[Sheet]:
 
 
 def _readXlsxSheet(formula_sheet, result_sheet) -> Sheet:
-    sheet = Sheet(formula_sheet.title)
+    sheet = Sheet(formula_sheet.title, source=result_sheet)
     # _cells holds only cells that exist in the file. The public iter_rows() would
     # walk a million empty rows if someone formatted a whole column.
     for (row, col), raw in sorted(formula_sheet._cells.items()):

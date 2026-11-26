@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import re
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
@@ -62,6 +62,8 @@ class Change:
     before: str = ""
     after: str = ""
     note: str = ""
+    # Where to draw it: ("old" or "new" file, row, column), with None for a whole row or column
+    spots: list[tuple[str, int | None, int | None]] = field(default_factory=list, repr=False, compare=False)
 
     @property
     def label(self) -> str:
@@ -81,6 +83,13 @@ class Change:
         return self.kind == "result_changed"
 
 
+@dataclass
+class Comparison:
+    changes: list[Change]
+    # The old and new version of each sheet, None if there is none, and how they line up
+    sheets: list[tuple[Sheet | None, Sheet | None, SheetMatch | None]]
+
+
 def compareWorkbooks(
     old: dict[str, Sheet], new: dict[str, Sheet], key: str | None = None
 ) -> list[Change]:
@@ -88,6 +97,12 @@ def compareWorkbooks(
 
     `key` names the column that identifies rows. Without it, one is picked per sheet.
     """
+    return compareInDetail(old, new, key).changes
+
+
+def compareInDetail(
+    old: dict[str, Sheet], new: dict[str, Sheet], key: str | None = None
+) -> Comparison:
     old_is_table, new_is_table = (isinstance(b, Workbook) and b.is_table for b in (old, new))
     if not all(book.reads_formulas for book in (old, new) if isinstance(book, Workbook)):
         old = {name: sheet.resultsOnly() for name, sheet in old.items()}
@@ -124,8 +139,10 @@ def compareWorkbooks(
 
     changes = [Change("sheet_removed", name) for name in old if name not in names]
     by_new_name = {match.new.name: match for match in matches.values()}
+    sheets = []
     for name in new:
         match = by_new_name.get(name)
+        sheets.append((match.old if match else None, new[name], match))
         if match is None:
             changes.append(Change("sheet_added", name))
             continue
@@ -135,7 +152,9 @@ def compareWorkbooks(
 
         changes.extend(_compareSheet(match, formulas))
 
-    return changes
+    sheets += [(old[name], None, None) for name in old if name not in names]
+
+    return Comparison(changes, sheets)
 
 
 def _compareSheet(match: SheetMatch, formulas: FormulaComparer) -> list[Change]:
@@ -154,6 +173,7 @@ def _compareSheet(match: SheetMatch, formulas: FormulaComparer) -> list[Change]:
             get_column_letter(n),
             before=headerText(old, match.old_header, o),
             after=headerText(new, match.new_header, n),
+            spots=[("new", match.new_header, n)],
         )
 
     loose_old, loose_new = set(), set()  # columns without a header: report cell by cell
@@ -161,14 +181,14 @@ def _compareSheet(match: SheetMatch, formulas: FormulaComparer) -> list[Change]:
     for col in [] if was_or_is_empty else cols.removed:
         name = headerText(old, match.old_header, col)
         if name:
-            add((0, col), "column_removed", get_column_letter(col), where=name)
+            add((0, col), "column_removed", get_column_letter(col), where=name, spots=[("old", None, col)])
         else:
             loose_old.add(col)
 
     for col in [] if was_or_is_empty else cols.added:
         name = headerText(new, match.new_header, col)
         if name:
-            add((0, col), "column_added", get_column_letter(col), where=name)
+            add((0, col), "column_added", get_column_letter(col), where=name, spots=[("new", None, col)])
         else:
             loose_new.add(col)
 
@@ -180,6 +200,7 @@ def _compareSheet(match: SheetMatch, formulas: FormulaComparer) -> list[Change]:
             f"Row {row}",
             where=_rowName(match, row, "old"),
             before=_rowSummary(old, row),
+            spots=[("old", row, None)],
         )
 
     for row in rows.added:
@@ -189,6 +210,7 @@ def _compareSheet(match: SheetMatch, formulas: FormulaComparer) -> list[Change]:
             f"Row {row}",
             where=_rowName(match, row, "new"),
             after=_rowSummary(new, row),
+            spots=[("new", row, None)],
         )
 
     if cols.moved:
@@ -218,9 +240,9 @@ def _compareSheet(match: SheetMatch, formulas: FormulaComparer) -> list[Change]:
 
             kind, note = result
             if new_col is None:
-                address = f"{get_column_letter(old_col)}{old_row}"
+                address, spot = f"{get_column_letter(old_col)}{old_row}", ("old", old_row, old_col)
             else:
-                address = f"{get_column_letter(new_col)}{new_row}"
+                address, spot = f"{get_column_letter(new_col)}{new_row}", ("new", new_row, new_col)
 
             add(
                 (1, new_row, new_col or old_col),
@@ -230,6 +252,7 @@ def _compareSheet(match: SheetMatch, formulas: FormulaComparer) -> list[Change]:
                 before=_show(before, kind),
                 after=_show(after, kind),
                 note=note,
+                spots=[spot],
             )
 
     for position, change in _missingFromTotals(match):
@@ -294,6 +317,7 @@ def _missingFromTotals(match: SheetMatch) -> list[tuple[tuple, Change]]:
         return []
 
     left_out: dict[tuple, list[tuple[int, int]]] = defaultdict(list)
+    numbers: dict[tuple, set[tuple[int, int]]] = defaultdict(set)  # the cells that aren't counted
 
     def neighbours(start, end, added, formula_at):
         """Added positions touching the range, on the range's side of the formula."""
@@ -320,13 +344,16 @@ def _missingFromTotals(match: SheetMatch) -> list[tuple[tuple, Change]]:
                     for spot in neighbours(*ref.rows, rows.added_set, row):
                         if _isTypedNumber(new.get(spot, ref.cols[0])):
                             left_out["row", spot, row].append((row, col))
+                            numbers["row", spot, row].add((spot, ref.cols[0]))
                 elif ref.rows[0] == ref.rows[1]:
                     for spot in neighbours(*ref.cols, cols.added_set, col):
                         if _isTypedNumber(new.get(ref.rows[0], spot)):
                             left_out["column", spot, col].append((row, col))
+                            numbers["column", spot, col].add((ref.rows[0], spot))
 
     found = []
-    for (axis, spot, _), cells in left_out.items():
+    for group, cells in left_out.items():
+        axis, spot, _ = group
         cells = sorted(set(cells))
         addresses = [f"{get_column_letter(c)}{r}" for r, c in cells]
         shown = ", ".join(addresses[:3]) + (f" and {len(cells) - 3} more" if len(cells) > 3 else "")
@@ -337,7 +364,9 @@ def _missingFromTotals(match: SheetMatch) -> list[tuple[tuple, Change]]:
             place, position = f"Column {get_column_letter(spot)}", (0, spot)
 
         note = f"This new {axis} isn't counted by the formula in {shown}"
-        found.append((position, Change("missing_from_total", new.name, place, name, note=note)))
+        spots = [("new", r, c) for r, c in sorted(numbers[group])]
+        change = Change("missing_from_total", new.name, place, name, note=note, spots=spots)
+        found.append((position, change))
 
     return found
 

@@ -66,9 +66,11 @@ def asText(changes: list[Change], color: bool = False, show_all: bool = False) -
 
 
 def asJson(changes: list[Change]) -> str:
-    return json.dumps(
-        [{**asdict(c), "warning": c.warning} for c in changes], indent=2, ensure_ascii=False
-    )
+    rows = [{**asdict(c), "warning": c.warning} for c in changes]
+    for row in rows:
+        del row["spots"]  # only for drawing
+
+    return json.dumps(rows, indent=2, ensure_ascii=False)
 
 
 def writeExcel(changes: list[Change], path: Path, old_name: str, new_name: str) -> None:
