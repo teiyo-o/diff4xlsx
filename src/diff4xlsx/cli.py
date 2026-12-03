@@ -7,12 +7,9 @@ import os
 import sys
 from pathlib import Path
 
-from .align import closestSheet, findHeader, headerText
-from .compare import compareWorkbooks
-from .loader import LoadError, loadWorkbook
-from .macros import compareMacros
-from .report import asJson, asText, writeExcel
-from .vba import CODE_SUFFIXES, loadCodeFile, loadMacros
+from .files import compareFiles, openFile
+from .loader import LoadError
+from .report import asJson, asText
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -29,82 +26,41 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _run(args) -> int:
-    if args.output:
+    if args.output:  # before the work starts
         if args.output.suffix.lower() != ".xlsx":
             raise LoadError("The report name must end in .xlsx")
 
         if args.output.resolve() in (args.old.resolve(), args.new.resolve()):
             raise LoadError("The report can't overwrite one of the files being compared.")
 
-    are_code = [path.suffix.lower() in CODE_SUFFIXES for path in (args.old, args.new)]
-    if all(are_code):
-        name = args.new.name
-        changes = compareMacros({name: loadCodeFile(args.old)}, {name: loadCodeFile(args.new)})
-    elif any(are_code):
-        raise LoadError("Compare two Excel files or two macro files, not one of each.")
-    elif args.old.suffix.lower() == args.new.suffix.lower() == ".xlam":
-        print("Note: for add-ins, only the macros are compared.", file=sys.stderr)
-        changes = compareMacros(loadMacros(args.old), loadMacros(args.new))
-    else:
-        old, new = loadWorkbook(args.old), loadWorkbook(args.new)
-        if args.key and not _hasColumn(args.key, old, new):
-            raise LoadError(f'No sheet has a column called "{args.key}".')
-
-        _explainLimits(args, old, new)
-        changes = compareWorkbooks(old, new, args.key)
-        changes += compareMacros(loadMacros(args.old), loadMacros(args.new))
+    result = compareFiles(args.old, args.new, args.key)
+    for note in result.notes:
+        print(f"Note: {note}", file=sys.stderr)
 
     if args.json:
-        print(asJson(changes))
+        print(asJson(result.changes))
     else:
         color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
         if color and os.name == "nt":
             os.system("")  # switches on colors in the classic Windows console
 
-        print(asText(changes, color, args.all))
+        print(asText(result.changes, color, args.all))
 
-    if args.output:
-        try:
-            writeExcel(changes, args.output, args.old.name, args.new.name)
-        except PermissionError as error:
-            hint = (
-                "If it is open in Excel, close it and try again."
-                if os.name == "nt"
-                else "You may not write to that folder. In Docker, add this after --rm: "
-                '--user "$(id -u):$(id -g)"'
-            )
-            raise LoadError(f"Can't write {args.output}. {hint}") from error
-        except OSError as error:
-            raise LoadError(f"Can't write {args.output}: {error.strerror}") from error
+    path = args.output
+    if path:
+        result.save(path)
+    elif args.open and result.changes:
+        path = result.saveNextToNew()
 
-        print(f"Report saved to {args.output}", file=sys.stderr)
+    if path:
+        print(f"Comparison saved to {path}", file=sys.stderr)
+        if args.open:
+            try:
+                openFile(path)
+            except OSError as error:
+                raise LoadError(f"No program is set to open {path}.") from error
 
-    return 1 if changes else 0
-
-
-def _explainLimits(args, old, new) -> None:
-    """Say what the file formats don't allow, so that silence isn't mistaken for "no change"."""
-    files = [(args.old.name, old), (args.new.name, new)]
-    for name, book in files:
-        if book.kind in ("xls", "xlsb"):
-            print(f"Note: the formulas in {name} can't be read, so only results are compared.", file=sys.stderr)
-        elif book.is_table and any(other.has_formulas for _, other in files):
-            print(f"Note: {name} has no formulas, so only results are compared.", file=sys.stderr)
-
-    for table, book in ((old, new), (new, old)):
-        if table.is_table and len(book) > 1:
-            sheet = closestSheet(next(iter(table.values())), book)
-            print(f'Note: only the most similar sheet, "{sheet}", is compared.', file=sys.stderr)
-
-
-def _hasColumn(key: str, *books) -> bool:
-    wanted = " ".join(key.split()).casefold()
-    return any(
-        headerText(sheet, findHeader(sheet), col).casefold() == wanted
-        for book in books
-        for sheet in book.values()
-        for col in sheet.columns
-    )
+    return 1 if result.changes else 0
 
 
 def _path(text: str) -> Path:
@@ -123,10 +79,13 @@ def _parse(argv):
         description="Show what changed between two versions of an Excel file, including its macros.",
         epilog="Exit code: 0 no differences, 1 differences found, 2 error.",
     )
-    parser.add_argument("old", type=_path, help="the earlier version: any spreadsheet, CSV file or exported macro file")
+    parser.add_argument("old", type=_path,
+                        help="the earlier version: any spreadsheet, CSV file or exported macro file")
     parser.add_argument("new", type=_path, help="the later version")
-    parser.add_argument("-o", "--output", type=_path, metavar="REPORT.xlsx",
-                        help="also save the changes as an Excel report")
+    parser.add_argument("-o", "--output", type=_path, metavar="FILE.xlsx",
+                        help="save both versions side by side in a workbook, with every change in color")
+    parser.add_argument("--open", action="store_true",
+                        help="open that workbook in Excel, or whichever program opens .xlsx files")
     parser.add_argument("-k", "--key", metavar="COLUMN",
                         help='header of the column that identifies each row, such as "Employee ID" '
                              "(normally found automatically)")

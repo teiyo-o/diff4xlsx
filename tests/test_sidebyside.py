@@ -10,6 +10,7 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import column_index_from_string
 
 from diff4xlsx import sidebyside
+from diff4xlsx.cli import main
 from diff4xlsx.files import compareFiles
 from diff4xlsx.sidebyside import (
     ADDED, CHECK, CORNER_NAME, FILLS, LIST_NAME, NEW_CELL, NEW_ROW, NOTHING, OLD_CELL, OLD_ROW, RECALCULATED, REMOVED,
@@ -307,3 +308,17 @@ def testFileNamesFitAboveNarrowSheets(tmp_path):
     b = save(tmp_path / "b.xlsx", ("S", [["Id", "Sum"], ["x", 2]]))
     sheet = compared(tmp_path, a, b)["S"]
     assert sum(sheet.column_dimensions[c].width for c in "BC") > len(sheet["B1"].value)
+
+
+def testNoChangesAndNoOverwriting(tmp_path, monkeypatch, capsys):
+    a = save(tmp_path / "a.xlsx", ("S", [["Id", "Sum"], ["x", 1]]))
+    b = save(tmp_path / "b.xlsx", ("S", [["Id", "Sum"], ["x", 2]]))
+    opened = []
+    monkeypatch.setattr("diff4xlsx.cli.openFile", opened.append)
+    assert main([str(a), str(a), "--open"]) == 0 and not opened
+    for _ in range(2):
+        assert main([str(a), str(b), "--open"]) == 1
+
+    assert [p.name for p in opened] == ["b - compared.xlsx", "b - compared (2).xlsx"]
+    with pytest.raises(SystemExit):
+        main([str(a)])

@@ -71,7 +71,7 @@ def testTextTypesFindTheSameChanges(old, new):
 def testXlsComparesResultsAndSaysSo(capsys):
     assert main([str(FILES / "budget_old.xls"), str(FILES / "budget_new.xls")]) == 1
     captured = capsys.readouterr()
-    assert "the formulas in budget_old.xls can't be read" in captured.err
+    assert "The formulas in budget_old.xls can't be read" in captured.err
     assert "Row added  (Training)" in captured.out
     assert "Marketing, Mar" in captured.out
 
@@ -173,7 +173,7 @@ def testCsvIsComparedWithTheMostSimilarSheet(tmp_path, capsys):
     path = write(tmp_path, "export.csv", "\n".join(lines))
     assert main([str(SAMPLES / "budget_old.xlsx"), str(path)]) == 1
     captured = capsys.readouterr()
-    assert 'only the most similar sheet, "Summary"' in captured.err
+    assert 'Only the most similar sheet, "Summary"' in captured.err
     assert "export.csv has no formulas" in captured.err
     assert "Office manager  ->  Somebody" in captured.out and "1 change." in captured.out
 

@@ -50,8 +50,8 @@ def testJson(files, capsys):
 def testExcelReportShowsFormulasAsText(files, tmp_path):
     report = tmp_path / "report.xlsx"
     assert main([*files, "-o", str(report)]) == 1
-    sheet = openpyxl.load_workbook(report)["Changes"]
-    before = sheet["E3"]
+    rows = list(openpyxl.load_workbook(report)["Changes"].iter_rows())
+    before = next(row for row in rows if row[1].value == "B4")[4]
     assert (before.value, before.data_type) == ("=SUM(B2:B3)", "s")
 
 

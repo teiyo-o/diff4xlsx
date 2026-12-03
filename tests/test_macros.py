@@ -248,7 +248,8 @@ def testExportedFiles(tmp_path, capsys):
     report = tmp_path / "report.xlsx"
     old, new = str(SAMPLES / "macros_old.bas"), str(SAMPLES / "macros_new.bas")
     assert main([old, new, "-o", str(report)]) == 1
-    rows = list(openpyxl.load_workbook(report)["Changes"].values)[1:]
+    rows = list(openpyxl.load_workbook(report)["Changes"].values)
+    rows = rows[next(i for i, row in enumerate(rows) if row[1] == "Cell") + 1 :]
     assert [(row[1], row[2], row[3]) for row in rows] == [
         ("Line 3", None, "Code outside macros changed"),
         ("Line 8", "Sub AddTax", "Macro changed"),
