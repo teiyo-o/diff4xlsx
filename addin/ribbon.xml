@@ -1,0 +1,24 @@
+<customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui" onLoad="ribbonLoaded">
+    <ribbon>
+        <tabs>
+            <tab id="diff4xlsx" label="Compare" insertAfterMso="TabReview">
+                <group id="diff4xlsxCompare" label="Versions">
+                    <button id="diff4xlsxOlder" size="large" image="icon" label="Compare with older version"
+                        onAction="compareWithOlder" screentip="Compare with older version"
+                        supertip="Choose an earlier version of this workbook. Both open side by side, with every change in color. Your workbook stays as it is."/>
+                </group>
+                <group id="diff4xlsxChanges" label="Changes">
+                    <button id="diff4xlsxPrevious" size="large" imageMso="ReviewPreviousComment" label="Previous change"
+                        onAction="previousChange" supertip="Go to the change before this one."/>
+                    <button id="diff4xlsxNext" size="large" imageMso="ReviewNextComment" label="Next change"
+                        onAction="nextChange" supertip="Go to the next change. The status bar at the bottom says what it was."/>
+                    <button id="diff4xlsxUnchanged" size="large" imageMso="OutlineHideDetail" label="Hide or show unchanged rows"
+                        onAction="toggleUnchanged" screentip="Hide or show unchanged rows"
+                        supertip="Keep only the header and the rows with changes. Click again to see everything."/>
+                    <button id="diff4xlsxList" size="large" imageMso="ReviewShowAllComments" label="List of changes"
+                        onAction="showList" supertip="Show all changes in one list, with a link to each."/>
+                </group>
+            </tab>
+        </tabs>
+    </ribbon>
+</customUI>

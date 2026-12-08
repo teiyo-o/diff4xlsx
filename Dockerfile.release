@@ -5,6 +5,7 @@ COPY pyproject.toml README.md ./
 COPY src ./src
 COPY samples ./samples
 COPY tests ./tests
+COPY addin ./addin
 COPY .github/check_binary.py ./
 RUN pip install --no-cache-dir ".[dev]" build pyinstaller \
     && python -m pytest -q \

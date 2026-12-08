@@ -1,0 +1,116 @@
+"""What the Excel add-in gets from the program, and the add-in file itself."""
+
+import importlib.util
+import io
+import re
+import zipfile
+from pathlib import Path
+
+import olefile
+import openpyxl
+import pytest
+
+from diff4xlsx import excel
+from diff4xlsx.sidebyside import CORNER_NAME, LIST_NAME
+from diff4xlsx.vba import loadMacros
+
+ROOT = Path(__file__).parent.parent
+SAMPLES = ROOT / "samples"
+
+spec = importlib.util.spec_from_file_location("build_addin", ROOT / "addin" / "build.py")
+build_addin = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(build_addin)
+
+
+def run(folder, old, new):
+    code = excel.main(["--from-excel", str(old), str(new), str(folder)])
+    return code, (folder / "message.txt").read_text(encoding="utf-16")
+
+
+def testComparing(tmp_path):
+    old, new = SAMPLES / "budget_old.xlsx", SAMPLES / "budget_new.xlsx"
+    assert run(tmp_path, old, old)[0] == 0 and not (tmp_path / "compared.xlsx").exists()
+    assert run(tmp_path, old, new) == (1, "5 changes found, 1 worth checking (orange).")
+    book = openpyxl.load_workbook(tmp_path / "compared.xlsx")
+    # The names by which the add-in finds its way
+    code = (ROOT / "addin" / "Compare.bas").read_text(encoding="utf-8")
+    assert f'"{LIST_NAME}"' in code and LIST_NAME in book.defined_names
+    assert f'"{CORNER_NAME}"' in code and CORNER_NAME in book["Budget"].defined_names
+    assert CORNER_NAME not in book["Changes"].defined_names
+
+
+def testBrokenFile(tmp_path):
+    broken = tmp_path / "broken.xlsx"
+    broken.write_text("x")
+    code, message = run(tmp_path, broken, SAMPLES / "budget_new.xlsx")
+    assert code == 2 and "damaged or not a spreadsheet" in message
+
+
+# The add-in file
+
+
+@pytest.fixture(scope="module")
+def addin(tmp_path_factory):
+    path = tmp_path_factory.mktemp("addin") / "diff4xlsx.xlam"
+    build_addin.build(path)
+    return path
+
+
+def testAddinHoldsTheMacros(addin):
+    macros = loadMacros(addin)
+    code = (ROOT / "addin" / "Compare.bas").read_text(encoding="utf-8")
+    assert macros["Compare"].split() == code.split("\n", 1)[1].split()
+    assert "App_SheetSelectionChange" in macros["ThisWorkbook"]
+
+
+def testEveryButtonHasAMacro(addin):
+    with zipfile.ZipFile(addin) as archive:
+        ribbon = archive.read("customUI/customUI.xml").decode()
+        names = set(archive.namelist())
+
+    code = loadMacros(addin)["Compare"]
+    actions = re.findall(r'onAction="(\w+)"', ribbon)
+    assert len(actions) == 5
+    for action in actions:
+        assert f"Public Sub {action}(control As Object)" in code
+
+    assert {"customUI/images/icon.png", "customUI/_rels/customUI.xml.rels"} <= names
+
+
+def testMacroStorageIsSound(addin):
+    with zipfile.ZipFile(addin) as archive:
+        ole = olefile.OleFileIO(io.BytesIO(archive.read("xl/vbaProject.bin")), raise_defects=olefile.DEFECT_INCORRECT)
+
+    assert {"/".join(entry) for entry in ole.listdir()} == {
+        "PROJECT", "PROJECTwm", "VBA/_VBA_PROJECT", "VBA/dir", "VBA/Compare", "VBA/ThisWorkbook", "VBA/Sheet1",
+    }
+    assert not ole.parsing_issues
+
+
+@pytest.mark.parametrize("data", [b"", b"a", b"abc" * 3000, bytes(range(256)) * 40, b"\r\n    End If" * 900])
+def testCompression(data):
+    from diff4xlsx.vba import decompress
+
+    assert decompress(build_addin.compress(data)) == data
+
+
+# Adding it to Excel
+
+
+def testInstallAndUninstall(tmp_path, monkeypatch):
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    (bundle / excel.ADDIN).write_text("add-in")
+    program = tmp_path / "download.exe"
+    program.write_text("program")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
+    monkeypatch.setattr(excel.sys, "_MEIPASS", str(bundle), raising=False)
+    monkeypatch.setattr(excel.sys, "executable", str(program))
+    said = []
+    monkeypatch.setattr(excel, "_show", lambda text, look=0: said.append(text) or excel.NO)
+    engine, addin = excel.places()
+    assert excel.main([]) == 0 and "now has a Compare tab" in said[-1]
+    assert engine.read_text() == "program" and addin.read_text() == "add-in"
+    assert excel.main([]) == 0 and "removed" in said[-1]
+    assert not engine.exists() and not addin.exists()

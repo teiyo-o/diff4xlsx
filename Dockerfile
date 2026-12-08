@@ -9,6 +9,7 @@ RUN pip install .
 FROM base AS test
 COPY samples ./samples
 COPY tests ./tests
+COPY addin ./addin
 RUN pip install ".[dev]" && pytest -q -p no:cacheprovider
 
 FROM base
