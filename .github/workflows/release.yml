@@ -47,6 +47,17 @@ jobs:
           python -m pip install ".[dev]" pyinstaller
           python -m pytest -q
           python -m PyInstaller --onefile --name "${{ matrix.name }}" src/diff4xlsx/__main__.py
+      - name: Package and check the Excel add-in
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          python addin/build.py build/diff4xlsx.xlam
+          python -m PyInstaller --onefile --windowed --name diff4xlsx-for-excel --icon addin/icon.ico \
+            --add-data "build/diff4xlsx.xlam;." --exclude-module tkinter src/diff4xlsx/excel.py
+          mkdir -p build/check
+          code=0
+          dist/diff4xlsx-for-excel.exe --from-excel samples/budget_old.xlsx samples/budget_new.xlsx build/check || code=$?
+          test "$code" = 1 && test -f build/check/compared.xlsx
       - name: Verify executable and sample report
         shell: bash
         run: python .github/check_binary.py "dist/${{ matrix.name }}${{ matrix.ext }}" "$VERSION"
