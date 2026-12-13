@@ -103,6 +103,7 @@ def testInstallAndUninstall(tmp_path, monkeypatch):
     (bundle / excel.ADDIN).write_text("add-in")
     program = tmp_path / "download.exe"
     program.write_text("program")
+    monkeypatch.setattr(excel.sys, "platform", "win32")
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
     monkeypatch.setattr(excel.sys, "_MEIPASS", str(bundle), raising=False)
@@ -114,3 +115,29 @@ def testInstallAndUninstall(tmp_path, monkeypatch):
     assert engine.read_text() == "program" and addin.read_text() == "add-in"
     assert excel.main([]) == 0 and "removed" in said[-1]
     assert not engine.exists() and not addin.exists()
+
+
+@pytest.mark.parametrize("name, status", [("new", "1"), ("old", "0"), ("missing", "2")])
+def testMacReply(tmp_path, capsys, name, status):
+    folder = tmp_path / "O'Brien & Co"
+    folder.mkdir()
+    old = SAMPLES / "budget_old.xlsx"
+    new = SAMPLES / f"budget_{name}.xlsx"
+    assert excel.main(["--from-mac", str(old), str(new), str(folder)]) == 0
+    reply = capsys.readouterr().out
+    assert reply == status + ":" + (folder / "message.txt").read_text(encoding="utf-16")
+    assert (folder / "compared.xlsx").exists() == (status == "1")
+    if status == "1":
+        assert reply[2:].startswith("5 changes found")
+
+
+def testMacBridge(addin):
+    code = loadMacros(addin)["Compare"]
+    script = (ROOT / "addin/mac/diff4xlsx.applescript").read_text()
+    handlers = re.findall(r'AppleScriptTask\(MAC_SCRIPT, "(\w+)"', code)
+    assert set(handlers) == {"pickOlder", "makeFolder", "compareFiles"}
+    for handler in handlers:
+        assert f"on {handler}(" in script
+
+    assert 'Private Const MAC_SCRIPT As String = "diff4xlsx.scpt"' in code
+    assert " --from-mac" in script

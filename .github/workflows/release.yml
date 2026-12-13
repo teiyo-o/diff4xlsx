@@ -58,6 +58,13 @@ jobs:
           code=0
           dist/diff4xlsx-for-excel.exe --from-excel samples/budget_old.xlsx samples/budget_new.xlsx build/check || code=$?
           test "$code" = 1 && test -f build/check/compared.xlsx
+      - name: Package and check the Excel add-in for Mac
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          name="${{ matrix.name }}"
+          bash addin/mac/package.sh "${name##*-}"
+          bash addin/mac/check.sh "${name##*-}"
       - name: Verify executable and sample report
         shell: bash
         run: python .github/check_binary.py "dist/${{ matrix.name }}${{ matrix.ext }}" "$VERSION"
@@ -86,5 +93,5 @@ jobs:
           sha256sum diff4xlsx* > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "diff4xlsx $GITHUB_REF_NAME" \
-            --notes "Download the executable for your platform or install the Python wheel with pipx. See the README for setup and examples." \
+            --notes "For the Excel Compare tab, download diff4xlsx-for-excel for Windows or the Mac ZIP for your processor. The command line is available for Windows, macOS and Linux. See the README for setup and examples." \
             diff4xlsx* SHA256SUMS

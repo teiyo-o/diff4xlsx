@@ -1,6 +1,6 @@
-"""The Windows program behind Excel's Compare tab.
+"""The comparison helper for Excel on Windows and macOS.
 
-Opened by itself, it adds the tab to Excel. The tab then calls it to compare two files.
+Windows also uses this program to install the tab. Mac installation uses Install.command.
 """
 
 from __future__ import annotations
@@ -20,8 +20,25 @@ YES, NO = 6, 7
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if len(args) == 4 and args[0] == "--from-excel":
-        return compare(*map(Path, args[1:]))
+    if args == ["--version"]:
+        from diff4xlsx import __version__
+        print(f"diff4xlsx {__version__}")
+        return 0
+
+    if len(args) == 4 and args[0] in ("--from-excel", "--from-mac"):
+        old, new, folder = map(Path, args[1:])
+        code = compare(old, new, folder)
+        if args[0] == "--from-excel":
+            return code
+
+        # AppleScript treats any nonzero exit as a shell failure. Send the
+        # comparison status and Unicode message back together instead.
+        message = (folder / "message.txt").read_text(encoding="utf-16")
+        sys.stdout.buffer.write(f"{code}:{message}".encode("utf-8"))
+        return 0
+
+    if sys.platform == "darwin":
+        return 2
 
     if args == ["--install"]:
         return _setup(install, "", quiet=True)

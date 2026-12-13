@@ -1,7 +1,7 @@
 Attribute VB_Name = "Compare"
 Option Explicit
 
-' The buttons on Excel's Compare tab. The comparing itself is done by diff4xlsx.exe, which gets
+' The buttons on Excel's Compare tab. The comparing itself is done by diff4xlsx, which gets
 ' a copy of the open workbook and makes a new one with both versions side by side.
 ' The user's own workbook is never edited.
 
@@ -9,6 +9,9 @@ Private Const TITLE As String = "Compare"
 Private Const LIST_NAME As String = "diff4xlsx_changes"
 Private Const CORNER_NAME As String = "diff4xlsx_corner"
 Private Const SMALLEST_ZOOM As Long = 70
+#If Mac Then
+Private Const MAC_SCRIPT As String = "diff4xlsx.scpt"
+#End If
 Private position As Long
 Private last_book As String
 Private ribbon As Object
@@ -84,6 +87,35 @@ Public Function runCompare(book As Workbook, older As String, Optional engine As
     Dim copied As String, extension As String
     Dim code As Long
 
+#If Mac Then
+    Dim reply As String
+    On Error GoTo Failed
+    Application.Cursor = xlWait
+    Application.StatusBar = "Comparing..."
+    folder = AppleScriptTask(MAC_SCRIPT, "makeFolder", "")
+    If Left$(folder, 1) <> "/" Then
+        Err.Raise 5, TITLE, "Could not create a temporary folder."
+    End If
+
+    current = book.Name
+    If InStr(current, ".") = 0 Then
+        current = current & ".xlsx"
+    End If
+    If InStr(current, "*") Or InStr(current, "?") Or InStr(current, "/") Then
+        Err.Raise 5, TITLE, "Save the workbook with a different name first."
+    End If
+    MkDir folder & "/new"
+    current = folder & "/new/" & current
+    Application.EnableEvents = False
+    book.SaveCopyAs current
+    Application.EnableEvents = True
+    reply = AppleScriptTask(MAC_SCRIPT, "compareFiles", older & vbLf & current & vbLf & folder)
+    If Mid$(reply, 2, 1) <> ":" Then
+        Err.Raise 5, TITLE, "No reply from the comparison helper. Reinstall the Mac add-in."
+    End If
+    code = CInt(Left$(reply, 1))
+    message = Mid$(reply, 3)
+#Else
     Set shell = CreateObject("WScript.Shell")
     Set files = CreateObject("Scripting.FileSystemObject")
     If engine = "" Then
@@ -127,6 +159,7 @@ Public Function runCompare(book As Workbook, older As String, Optional engine As
 
     code = shell.Run(quoted(engine) & " --from-excel " & quoted(before) & " " & quoted(current) & " " & quoted(folder), 0, True)
     message = readText(files, files.BuildPath(folder, "message.txt"))
+#End If
     If code = 0 Then
         runCompare = "!No differences found."
     ElseIf code <> 1 Then
@@ -141,7 +174,7 @@ Public Function runCompare(book As Workbook, older As String, Optional engine As
         End If
     End If
     tidy
-    removeFolder files, folder
+    removeFolder files, folder, current
     Exit Function
 
 Failed:
@@ -149,13 +182,14 @@ Failed:
     message = Err.Description
     tidy
     If folder <> "" Then
-        removeFolder files, folder
+        removeFolder files, folder, current
     End If
     Err.Raise code, TITLE, message
 End Function
 
 ' For files in OneDrive, Excel gives a web address, even if they are on this computer as well.
 ' Returns where that is, or "" if this isn't in the user's own OneDrive.
+#If Not Mac Then
 Private Function syncedPath(shell As Object, files As Object, address As String) As String
     Const ACCOUNTS As String = "HKCU\Software\Microsoft\OneDrive\Accounts\"
     Dim start As String, path As String
@@ -289,14 +323,22 @@ Private Sub closeQuietly(book As Workbook)
     book.Close False
 End Sub
 
+#End If
+
 ' Opened as a new workbook: it can be saved anywhere, or just closed.
 Private Sub showComparison(files As Object, folder As String, book_name As String)
     Dim compared As Workbook, sheet As Worksheet, first As Object, path As String
 
+#If Mac Then
+    path = folder & "/compared.xlsx"
+#Else
     path = files.BuildPath(folder, files.GetBaseName(book_name) & " - compared.xlsx")
     files.MoveFile files.BuildPath(folder, "compared.xlsx"), path
+#End If
     Set compared = Workbooks.Add(path)
+#If Not Mac Then
     compared.Windows(1).WindowState = xlMaximized ' two versions need the room
+#End If
     Set first = compared.ActiveSheet
     For Each sheet In compared.Worksheets
         If Not corner(sheet) Is Nothing Then
@@ -518,6 +560,9 @@ Private Function openBook() As Workbook
 End Function
 
 Private Function pickOlder(book As Workbook) As String
+#If Mac Then
+    pickOlder = AppleScriptTask(MAC_SCRIPT, "pickOlder", book.Name)
+#Else
     With Application.FileDialog(3) ' a file picker
         .TITLE = "Choose the older version of " & book.Name
         .ButtonName = "Compare"
@@ -532,8 +577,10 @@ Private Function pickOlder(book As Workbook) As String
             pickOlder = .SelectedItems(1)
         End If
     End With
+#End If
 End Function
 
+#If Not Mac Then
 Private Function readText(files As Object, path As String) As String
     readText = "diff4xlsx stopped without saying why."
     If files.FileExists(path) Then
@@ -550,9 +597,24 @@ Private Function quoted(text As String) As String
     quoted = """" & text & """"
 End Function
 
-Private Sub removeFolder(files As Object, folder As String)
+#End If
+
+Private Sub removeFolder(files As Object, folder As String, current As String)
     On Error Resume Next
+#If Mac Then
+    If Left$(folder, 1) <> "/" Then
+        Exit Sub
+    End If
+    If Left$(current, Len(folder) + 5) = folder & "/new/" Then
+        Kill current
+    End If
+    RmDir folder & "/new"
+    Kill folder & "/message.txt"
+    Kill folder & "/compared.xlsx"
+    RmDir folder
+#Else
     files.DeleteFolder folder, True
+#End If
 End Sub
 
 Private Sub tidy()
