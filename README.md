@@ -6,20 +6,60 @@
 
 **See what changed between two spreadsheets, down to the formula.**
 
-![Version](https://img.shields.io/badge/release-v0.1.0-168254)
+![Version](https://img.shields.io/badge/release-v0.2.0-168254)
 ![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-25354a)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB)
 ![Docker](https://img.shields.io/badge/Docker-available-2496ED)
 
-[Quick start](#quick-start) · [Install](#install) · [Examples](#examples) · [File formats](#file-formats) · [Automation](#automation)
+[In Excel](#in-excel) · [Command line](#command-line) · [Install](#install) · [Examples](#examples) · [File formats](#file-formats) · [Automation](#automation)
 
 </div>
 
 A budget total still looks right, but someone pasted a number over the formula.
 **diff4xlsx** shows you where it happened and what the cell used to contain.
-It runs locally in your terminal, without Excel or a file upload.
+Use it right inside Excel, or as a command on any system. Your files never leave your computer.
 
-## Quick start
+## In Excel
+
+<img src=".github/excel.png" alt="The Compare tab in Excel, with the old budget on the left and the new one on the right, and every change in color">
+
+Download the add-in for your computer from [Releases](https://github.com/teiyo-o/diff4xlsx/releases/latest). The **Compare** tab requires desktop Excel with VBA enabled.
+
+**Windows** — Quit Excel and open `diff4xlsx-for-excel.exe` once. Run it again to update or remove the tab.
+
+**macOS** — Open Excel at least once, then quit it with **Command-Q**.
+
+1. Check **Apple menu → About This Mac**. Download `diff4xlsx-for-excel-macos-arm64.zip` for Apple silicon or `diff4xlsx-for-excel-macos-x64.zip` for Intel.
+2. Extract the ZIP and double-click `Install.command` inside the extracted folder. Keep the files together. The installer adds the workbook add-in, an AppleScript and a local comparison helper to your user Library.
+3. Reopen Excel. To update, quit Excel and run the new installer. To remove the tab, quit Excel and open `Uninstall.command` from the extracted folder.
+
+The downloads are unsigned. If your system blocks the installer or macros, use the [command line](#command-line).
+
+### Compare two versions
+
+Open the newer workbook, select **Compare → Compare with older version** and choose the earlier file. On Mac, use a local or fully downloaded file. For legacy `.xls` and `.xlsb` files the Mac helper compares saved results. Save both as `.xlsx` or `.xlsm` first to compare formulas.
+
+The old version opens on the left and the new one on the right, lined up row by row, with the row numbers and column letters of each file.
+
+| Color | Meaning |
+| --- | --- |
+| Red and green | An edited cell, before and after. The rest of its row is lightly colored |
+| Red with hatching on the right | A removed row or column |
+| Green with hatching on the left | An added row or column |
+| Orange | Worth checking, like a total that was typed over. Hover over the cell to see why |
+| Blue | A formula result that changed because of the other edits |
+
+**Next change** walks through the edits and the status bar says what each one was. **Hide or show unchanged rows** leaves only the header and the changes. **List of changes** shows everything in one table.
+
+Good to know:
+
+- The comparison is a new workbook, so yours stays as it is. Close it when you're done, or save it to send to someone.
+- Edits you haven't saved yet are compared too.
+- If the sheets are too wide to fit next to each other, each version gets its own scroll bar for going sideways.
+- In very large sheets, unchanged rows are left out. A table of 60,000 rows and 10 columns takes about a minute.
+- As with many Excel macros, comparing can clear the undo history.
+
+## Command line
 
 After [installation](#install), run this from the project folder with the [sample budgets](samples/).
 
@@ -27,7 +67,7 @@ After [installation](#install), run this from the project folder with the [sampl
 diff4xlsx samples/budget_old.xlsx samples/budget_new.xlsx -o changes.xlsx
 ```
 
-Here's part of the output. Open `changes.xlsx` to review the full report.
+Here's part of the output. Open `changes.xlsx` to see both budgets side by side with every change in color.
 
 ```diff
  Sheet "Budget"
@@ -46,6 +86,8 @@ Use `--all` to see both. A `!` marks changes worth a closer look, like a new row
 
 ## What's new
 
+**v0.2.0** — A Compare tab inside Excel for Windows and Mac. `-o` now saves both versions side by side instead of a plain report, and `--open` opens them.
+
 **November 22, 2026 · v0.1.0** — First release with spreadsheet and VBA comparisons, terminal output, Excel reports and JSON.
 
 ## Install
@@ -53,11 +95,14 @@ Use `--all` to see both. A `!` marks changes worth a closer look, like a new row
 ### Standalone downloads
 
 Open [Releases](https://github.com/teiyo-o/diff4xlsx/releases/latest) on GitHub, expand **Assets** and download the file for your computer. No Python installation is needed.
-Open a terminal in the download folder and run the commands for your platform.
+For the Excel add-in, follow [In Excel](#in-excel). For the CLI, open a terminal in the download folder and run the commands for your platform.
 
 | Platform | File |
 | --- | --- |
-| Windows x64 | `diff4xlsx-windows-x64.exe` |
+| Excel for Windows | `diff4xlsx-for-excel.exe` ([how to use it](#in-excel)) |
+| Excel for Mac · Apple silicon | `diff4xlsx-for-excel-macos-arm64.zip` ([how to use it](#in-excel)) |
+| Excel for Mac · Intel | `diff4xlsx-for-excel-macos-x64.zip` ([how to use it](#in-excel)) |
+| Windows x64 command | `diff4xlsx-windows-x64.exe` |
 | macOS · Apple silicon | `diff4xlsx-macos-arm64` |
 | macOS · Intel | `diff4xlsx-macos-x64` |
 | Linux x64 · glibc 2.36+ | `diff4xlsx-linux-x64` |
@@ -102,7 +147,7 @@ pipx install .
 diff4xlsx --version
 ```
 
-You can also install the release wheel directly with `pipx install ./diff4xlsx-0.1.0-py3-none-any.whl`.
+You can also install the release wheel directly with `pipx install ./diff4xlsx-0.2.0-py3-none-any.whl`.
 
 ### Docker · all platforms
 
@@ -114,7 +159,7 @@ docker build -t diff4xlsx .
 docker run --rm -v "${PWD}:/files:ro" diff4xlsx samples/budget_old.xlsx samples/budget_new.xlsx
 ```
 
-To save a report, remove `:ro` and append `-o changes.xlsx`. On Linux, add
+To save a side-by-side comparison, remove `:ro` and append `-o changes.xlsx`. On Linux, add
 `--user "$(id -u):$(id -g)"` after `--rm` if the container needs your user ID to write the file.
 
 ## Examples
@@ -125,7 +170,8 @@ To save a report, remove `:ro` and append `-o changes.xlsx`. On Linux, add
 | Match rows by a specific header | `diff4xlsx samples/employees_old.csv samples/employees_new.csv --key "Employee ID"` |
 | Review a change of file format | `diff4xlsx samples/budget_old.xlsx samples/budget_new.ods` |
 | Show full VBA changes | `diff4xlsx samples/macros_old.bas samples/macros_new.bas --all` |
-| Save a report | `diff4xlsx old.xlsx new.xlsx -o review.xlsx` |
+| Save both versions side by side | `diff4xlsx old.xlsx new.xlsx -o review.xlsx` |
+| Open them right away | `diff4xlsx old.xlsx new.xlsx --open` |
 | List all options | `diff4xlsx --help` |
 
 ## File formats
@@ -133,13 +179,14 @@ To save a report, remove `:ro` and append `-o changes.xlsx`. On Linux, add
 | Input | What gets compared |
 | --- | --- |
 | Excel workbooks and templates (`.xlsx`, `.xlsm`, `.xltx`, `.xltm`) | Sheets, rows, columns, values, formulas and embedded VBA where present |
-| Excel `.xls` and `.xlsb` | Saved cell results only for formulas |
+| Excel `.xls` and `.xlsb` | Saved cell results only for formulas. The Excel add-in compares their formulas too |
 | OpenDocument `.ods` and Excel 2003 XML | Spreadsheet data and formulas |
 | CSV, TSV, delimited text and HTML tables | Table values. Against a multi-sheet workbook, only the closest matching sheet is used |
 | Excel add-ins (`.xlam`) | VBA only when comparing two add-ins |
 | Exported VBA (`.bas`, `.cls`, `.frm`, `.vba`) | Source code from two exported files |
 
 Save a decrypted copy of password-protected workbooks before comparing them.
+Formatting changes and charts are not compared.
 Formula results come from the saved files. Recalculate and save in your spreadsheet editor if those results may be stale.
 
 ## Automation
@@ -153,5 +200,5 @@ JSON includes dependent formula changes. Diagnostics go to standard error, so th
 | Exit code | Meaning |
 | --- | --- |
 | `0` | No differences |
-| `1` | Differences found, including when a report was saved successfully |
+| `1` | Differences found, including when a comparison was saved successfully |
 | `2` | Invalid arguments or a file error |
