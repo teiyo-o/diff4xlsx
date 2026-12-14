@@ -70,7 +70,9 @@ def testEveryButtonHasAMacro(addin):
 
     code = loadMacros(addin)["Compare"]
     actions = re.findall(r'onAction="(\w+)"', ribbon)
-    assert len(actions) == 5
+    assert len(actions) == 6
+    assert 'getVisible="showLinkButton"' in ribbon
+    assert "Public Sub showLinkButton(" in code
     for action in actions:
         assert f"Public Sub {action}(control As Object)" in code
 
@@ -135,9 +137,51 @@ def testMacBridge(addin):
     code = loadMacros(addin)["Compare"]
     script = (ROOT / "addin/mac/diff4xlsx.applescript").read_text()
     handlers = re.findall(r'AppleScriptTask\(MAC_SCRIPT, "(\w+)"', code)
-    assert set(handlers) == {"pickOlder", "makeFolder", "compareFiles"}
+    assert set(handlers) == {"pickOlder", "pickLink", "makeFolder", "compareFiles"}
     for handler in handlers:
         assert f"on {handler}(" in script
 
     assert 'Private Const MAC_SCRIPT As String = "diff4xlsx.scpt"' in code
     assert " --from-mac" in script
+
+
+@pytest.mark.parametrize("account", ["OneDrive", "OneDrive-Personal", "OneDrive - Team"])
+def testMacOneDriveSnapshot(tmp_path, account, monkeypatch):
+    old = tmp_path / "Library" / "CloudStorage" / account / "O'Brien – old.xlsx"
+    old.parent.mkdir(parents=True)
+    old.write_bytes((SAMPLES / "budget_old.xlsx").read_bytes())
+    original = excel.compareFiles
+
+    def checkSnapshot(snapshot, new):
+        assert snapshot.parent.parent == tmp_path
+        assert snapshot.name == old.name
+        assert snapshot.read_bytes() == old.read_bytes()
+        return original(snapshot, new)
+
+    monkeypatch.setattr(excel, "compareFiles", checkSnapshot)
+    assert excel.compareMac(old, SAMPLES / "budget_new.xlsx", tmp_path) == 1
+    assert {p.name for p in tmp_path.iterdir()} == {"Library", "message.txt", "compared.xlsx"}
+
+
+@pytest.mark.parametrize("content, code", [(None, 3), (b"", 3), (b"broken", 2)])
+def testMacOneDriveRetry(tmp_path, capsys, content, code):
+    old = tmp_path / "OneDrive-Personal" / "old.xlsx"
+    old.parent.mkdir()
+    if content is not None:
+        old.write_bytes(content)
+
+    new = SAMPLES / "budget_new.xlsx"
+    assert excel.main(["--from-mac", str(old), str(new), str(tmp_path)]) == 0
+    assert capsys.readouterr().out.startswith(f"{code}:")
+    assert not (tmp_path / "compared.xlsx").exists()
+    assert {p.name for p in tmp_path.iterdir()} == {"OneDrive-Personal", "message.txt"}
+
+
+def testMacOneDriveWriteError(tmp_path, monkeypatch):
+    def diskFull(old, snapshot):
+        raise OSError("Disk full")
+
+    monkeypatch.setattr(excel, "_copyCloudFile", diskFull)
+    old = tmp_path / "OneDrive" / "old.xlsx"
+    assert excel.compareMac(old, SAMPLES / "budget_new.xlsx", tmp_path) == 2
+    assert "Disk full" in (tmp_path / "message.txt").read_text(encoding="utf-16")

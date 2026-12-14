@@ -6,6 +6,8 @@
                     <button id="diff4xlsxOlder" size="large" image="icon" label="Compare with older version"
                         onAction="compareWithOlder" screentip="Compare with older version"
                         supertip="Choose an earlier version of this workbook. Both open side by side, with every change in color. Your workbook stays as it is."/>
+                    <button id="diff4xlsxLink" label="Compare from OneDrive link" getVisible="showLinkButton"
+                        onAction="compareWithOlder" supertip="Paste a OneDrive or SharePoint workbook link that Excel can open."/>
                 </group>
                 <group id="diff4xlsxChanges" label="Changes">
                     <button id="diff4xlsxPrevious" size="large" imageMso="ReviewPreviousComment" label="Previous change"

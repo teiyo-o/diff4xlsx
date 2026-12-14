@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 from diff4xlsx.files import compareFiles
@@ -27,9 +28,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if len(args) == 4 and args[0] in ("--from-excel", "--from-mac"):
         old, new, folder = map(Path, args[1:])
-        code = compare(old, new, folder)
         if args[0] == "--from-excel":
-            return code
+            return compare(old, new, folder)
+
+        code = compareMac(old, new, folder)
 
         # AppleScript treats any nonzero exit as a shell failure. Send the
         # comparison status and Unicode message back together instead.
@@ -55,6 +57,49 @@ def main(argv: list[str] | None = None) -> int:
 
 
 # Comparing
+
+
+def compareMac(old: Path, new: Path, folder: Path) -> int:
+    """A full read asks OneDrive to download online-only files through macOS."""
+    cloud = any(part == "OneDrive" or part.startswith(("OneDrive-", "OneDrive - "))
+                for part in old.parts[:-1])
+    if not cloud or old.suffix.lower() not in {".xlsx", ".xlsm", ".xlsb", ".xls", ".ods", ".csv"}:
+        return compare(old, new, folder)
+
+    # Both the sheet and VBA readers should see the same version during sync.
+    try:
+        with tempfile.TemporaryDirectory(dir=folder) as staging:
+            snapshot = Path(staging) / old.name
+            if _copyCloudFile(old, snapshot):
+                return compare(snapshot, new, folder)
+    except OSError as error:
+        code, message = 2, f"Cannot prepare a temporary copy: {error}"
+    else:
+        # Only Excel can retry through its signed-in account.
+        code, message = 3, "OneDrive file unavailable."
+
+    (folder / "message.txt").write_text(message, encoding="utf-16")
+    return code
+
+
+def _copyCloudFile(old: Path, snapshot: Path) -> bool:
+    """Retry source read failures through Excel, never output or parsing errors."""
+    try:
+        source = old.open("rb")
+    except OSError:
+        return False
+
+    with source, snapshot.open("wb") as target:
+        while True:
+            try:
+                block = source.read(1024 * 1024)
+            except OSError:
+                return False
+
+            if not block:
+                return target.tell() > 0
+
+            target.write(block)
 
 
 def compare(old: Path, new: Path, folder: Path) -> int:

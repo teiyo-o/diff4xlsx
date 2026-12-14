@@ -26,6 +26,14 @@ Private Sub showTab()
     ribbon.ActivateTab "diff4xlsx"
 End Sub
 
+Public Sub showLinkButton(control As Object, ByRef visible)
+#If Mac Then
+    visible = True
+#Else
+    visible = False
+#End If
+End Sub
+
 Public Sub compareWithOlder(control As Object)
     Dim book As Workbook, older As String, message As String
 
@@ -34,7 +42,19 @@ Public Sub compareWithOlder(control As Object)
     If book Is Nothing Then
         Exit Sub
     End If
+#If Mac Then
+    If control.Id = "diff4xlsxLink" Then
+        older = Trim$(AppleScriptTask(MAC_SCRIPT, "pickLink", book.Name))
+        If older <> "" And Not isOfficeLink(older) Then
+            MsgBox "Enter an HTTPS workbook link from OneDrive or SharePoint.", vbInformation, TITLE
+            Exit Sub
+        End If
+    Else
+        older = pickOlder(book)
+    End If
+#Else
     older = pickOlder(book)
+#End If
     If older = "" Then
         Exit Sub
     End If
@@ -109,7 +129,17 @@ Public Function runCompare(book As Workbook, older As String, Optional engine As
     Application.EnableEvents = False
     book.SaveCopyAs current
     Application.EnableEvents = True
-    reply = AppleScriptTask(MAC_SCRIPT, "compareFiles", older & vbLf & current & vbLf & folder)
+    If isOfficeLink(older) Then
+        reply = "3:"
+    Else
+        reply = AppleScriptTask(MAC_SCRIPT, "compareFiles", older & vbLf & current & vbLf & folder)
+    End If
+    If Left$(reply, 2) = "3:" Then
+        Application.StatusBar = "Opening the older version through Excel..."
+        MkDir folder & "/old"
+        saveCloudCopy book, older, folder, copied
+        reply = AppleScriptTask(MAC_SCRIPT, "compareFiles", copied & vbLf & current & vbLf & folder)
+    End If
     If Mid$(reply, 2, 1) <> ":" Then
         Err.Raise 5, TITLE, "No reply from the comparison helper. Reinstall the Mac add-in."
     End If
@@ -174,7 +204,7 @@ Public Function runCompare(book As Workbook, older As String, Optional engine As
         End If
     End If
     tidy
-    removeFolder files, folder, current
+    removeFolder files, folder, current, copied
     Exit Function
 
 Failed:
@@ -182,10 +212,88 @@ Failed:
     message = Err.Description
     tidy
     If folder <> "" Then
-        removeFolder files, folder, current
+        removeFolder files, folder, current, copied
     End If
     Err.Raise code, TITLE, message
 End Function
+
+#If Mac Then
+Private Function isOfficeLink(address As String) As Boolean
+    Dim host As String
+    If Len(address) <= 8 Or LCase$(Left$(address, 8)) <> "https://" Then
+        Exit Function
+    End If
+    If InStr(address, vbCr) Or InStr(address, vbLf) Or InStr(address, "\") Then
+        Exit Function
+    End If
+
+    host = LCase$(Split(Mid$(address, 9), "/")(0))
+    If host = "" Or host Like "*[!a-z0-9.-]*" Then
+        Exit Function
+    End If
+
+    isOfficeLink = host = "1drv.ms" Or host = "onedrive.live.com" Or _
+        host = "d.docs.live.net" Or host Like "*.sharepoint.com"
+End Function
+
+' Use Excel's existing sign-in. Never close a workbook the user had open.
+Private Sub saveCloudCopy(book As Workbook, address As String, folder As String, ByRef copied As String)
+    Dim opened As Workbook, existing As Workbook, books As New Collection
+    Dim security As Long, events As Boolean, owned As Boolean, failed As Boolean
+
+    security = Application.AutomationSecurity
+    events = Application.EnableEvents
+    On Error GoTo FailedOpen
+    For Each existing In Workbooks
+        books.Add existing
+        If existing.FullName = address Then
+            Set opened = existing
+        End If
+    Next existing
+
+    Application.EnableEvents = False
+    Application.AutomationSecurity = 3
+    If opened Is Nothing Then
+        Set opened = Workbooks.Open(Filename:=address, UpdateLinks:=0, ReadOnly:=True, _
+            IgnoreReadOnlyRecommended:=True, AddToMru:=False)
+        If opened Is Nothing Then
+            GoTo FailedOpen
+        End If
+        For Each existing In books
+            If existing Is opened Then
+                GoTo HaveBook
+            End If
+        Next existing
+        owned = True
+    End If
+
+HaveBook:
+    If opened Is book Then
+        GoTo FailedOpen
+    End If
+    If InStr(opened.Name, "*") Or InStr(opened.Name, "?") Or InStr(opened.Name, "/") Then
+        GoTo FailedOpen
+    End If
+    copied = folder & "/old/" & opened.Name
+    opened.SaveCopyAs copied
+    GoTo Finish
+
+FailedOpen:
+    failed = True
+Finish:
+    On Error Resume Next
+    If owned Then
+        opened.Close SaveChanges:=False
+    End If
+    Application.AutomationSecurity = security
+    book.Activate
+    Application.EnableEvents = events
+    On Error GoTo 0
+    If failed Then
+        Err.Raise 5, TITLE, "Excel could not copy the older workbook. Check your OneDrive sign-in and access, or download the file and choose it locally."
+    End If
+End Sub
+#End If
 
 ' For files in OneDrive, Excel gives a web address, even if they are on this computer as well.
 ' Returns where that is, or "" if this isn't in the user's own OneDrive.
@@ -599,7 +707,7 @@ End Function
 
 #End If
 
-Private Sub removeFolder(files As Object, folder As String, current As String)
+Private Sub removeFolder(files As Object, folder As String, current As String, copied As String)
     On Error Resume Next
 #If Mac Then
     If Left$(folder, 1) <> "/" Then
@@ -609,6 +717,10 @@ Private Sub removeFolder(files As Object, folder As String, current As String)
         Kill current
     End If
     RmDir folder & "/new"
+    If Left$(copied, Len(folder) + 5) = folder & "/old/" Then
+        Kill copied
+    End If
+    RmDir folder & "/old"
     Kill folder & "/message.txt"
     Kill folder & "/compared.xlsx"
     RmDir folder

@@ -7,6 +7,15 @@ on pickOlder(bookName)
     end try
 end pickOlder
 
+on pickLink(bookName)
+    try
+        set answer to display dialog ("Paste the OneDrive or SharePoint link to the older version of " & bookName) default answer "" buttons {"Cancel", "Compare"} default button "Compare" cancel button "Cancel"
+        return text returned of answer
+    on error number -128
+        return ""
+    end try
+end pickLink
+
 on makeFolder(unused)
     -- Both sandboxed Excel and the helper can read the Office group container.
     set tempRoot to (POSIX path of (path to home folder)) & "Library/Group Containers/UBF8T346G9.Office"
