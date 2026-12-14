@@ -6,7 +6,7 @@
 
 **See what changed between two spreadsheets, down to the formula.**
 
-![Version](https://img.shields.io/badge/release-v0.2.0-168254)
+![Version](https://img.shields.io/badge/release-v0.2.1-168254)
 ![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-25354a)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB)
 ![Docker](https://img.shields.io/badge/Docker-available-2496ED)
@@ -17,7 +17,7 @@
 
 A budget total still looks right, but someone pasted a number over the formula.
 **diff4xlsx** shows you where it happened and what the cell used to contain.
-Use it right inside Excel, or as a command on any system. Your files never leave your computer.
+Use it right inside Excel, or as a command on any system. Comparisons run locally. Cloud files are retrieved through OneDrive or Excel.
 
 ## In Excel
 
@@ -37,7 +37,11 @@ The downloads are unsigned. If your system blocks the installer or macros, use t
 
 ### Compare two versions
 
-Open the newer workbook, select **Compare → Compare with older version** and choose the earlier file. On Mac, use a local or fully downloaded file. For legacy `.xls` and `.xlsb` files the Mac helper compares saved results. Save both as `.xlsx` or `.xlsm` first to compare formulas.
+Open the newer workbook, select **Compare → Compare with older version** and choose the earlier file.
+
+**OneDrive on Mac** — Choose the older file in Finder, even if it has a cloud icon. The add-in reads a temporary copy and asks Excel to open the file read-only if OneDrive cannot supply it. If you have a link instead, choose **Compare → Compare from OneDrive link** and paste a OneDrive or SharePoint HTTPS workbook link. Excel uses your signed-in account. If the link only opens a browser or your organization blocks access, download the older workbook first and select it in Finder.
+
+For legacy `.xls` and `.xlsb` files the Mac helper compares saved results. Save both as `.xlsx` or `.xlsm` first to compare formulas.
 
 The old version opens on the left and the new one on the right, lined up row by row, with the row numbers and column letters of each file.
 
@@ -85,6 +89,8 @@ The sample has **5 direct changes** and **9 formula results** that changed becau
 Use `--all` to see both. A `!` marks changes worth a closer look, like a new row left out of a total.
 
 ## What's new
+
+**v0.2.1** — Excel for Mac can retry online-only OneDrive files and compare an older workbook from a OneDrive or SharePoint link.
 
 **v0.2.0** — A Compare tab inside Excel for Windows and Mac. `-o` now saves both versions side by side instead of a plain report, and `--open` opens them.
 
@@ -147,7 +153,7 @@ pipx install .
 diff4xlsx --version
 ```
 
-You can also install the release wheel directly with `pipx install ./diff4xlsx-0.2.0-py3-none-any.whl`.
+You can also install the release wheel directly with `pipx install ./diff4xlsx-0.2.1-py3-none-any.whl`.
 
 ### Docker · all platforms
 

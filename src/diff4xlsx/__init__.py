@@ -8,4 +8,4 @@ compare_workbooks = compareWorkbooks
 load_workbook = loadWorkbook
 
 __all__ = ["Change", "LoadError", "compareWorkbooks", "loadWorkbook", "compare_workbooks", "load_workbook"]
-__version__ = "0.2.0"
+__version__ = "0.2.1"
